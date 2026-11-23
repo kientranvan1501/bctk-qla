@@ -73,11 +73,11 @@ export const buoc04: Buoc<VuNguon, TrangThai1A> = {
     // ── Địa chỉ: khối đầu tiên ──
     const diaChi = d.locator('.addr-block-row').first();
     await d.locator('input[placeholder="Số nhà, tên đường, tổ/thôn..."]').first().fill(`Số ${1 + Math.floor(Math.random() * 200)} ${ngauNhien(['Lê Duẩn', 'Trần Phú', 'Kim Mã', 'Láng Hạ'])}`);
-    await diaChi.locator('select').first().selectOption({ label: 'Thành phố Hà Nội' });
-    const xa = diaChi.locator('select').nth(1);
-    await expect.poll(() => xa.locator('option').count(), { message: 'Danh sách xã/phường chưa tải', timeout: 15_000 }).toBeGreaterThan(1);
-    const cacXa = await xa.locator('option').evaluateAll(os => os.map(o => (o as HTMLOptionElement).value).filter(Boolean));
-    await xa.selectOption(ngauNhien(cacXa));
+    // Tỉnh/TP, Xã/Phường là ô chọn có tìm kiếm (ant-select, từ 11/2026; trước là <select>), nằm trong khối .fld chứ không phải .ant-form-item
+    const oDiaChi = (nhan: RegExp) => diaChi.locator('.fld').filter({ has: m.page.locator('label', { hasText: nhan }) }).first();
+    await m.chonTrong(oDiaChi(/^\s*Tỉnh\/Thành phố/), 'Thành phố Hà Nội');
+    await m.page.waitForTimeout(800);
+    await m.chonTrong(oDiaChi(/^\s*(Xã|Phường)/));
 
     await m.nut(d, /Thêm vào danh sách/).click();
     await m.choThongBao(/Đã lưu người tham gia tố tụng/);

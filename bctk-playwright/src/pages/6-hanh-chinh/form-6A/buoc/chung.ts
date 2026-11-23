@@ -3,7 +3,7 @@ import path from 'path';
 import { DATA_DIR } from '../../../../utils/file-helper';
 import { ManHinh } from '../../../base.page';
 import { PhienDangNhap } from '../../../common/login.page';
-import { ngay } from '../../../../utils/fake-data';
+import { ngay, so8 } from '../../../../utils/fake-data';
 
 /**
  * Thao tác màn hình DÙNG CHUNG cho nhiều bước của luồng 6A.
@@ -48,17 +48,25 @@ export async function chonNguoiKy(m: ManHinh, bm: Locator, ten: string) {
 }
 
 /**
- * Bấm nút link "Dùng số <số gợi ý>" ngay dưới ô `nhan` → ô có số; trả về số.
+ * Ô `nhan` trống: có nút link "Dùng số <số gợi ý>" thì bấm, không có thì nhập số ngẫu nhiên (ô khóa → trả ''); trả về số.
  * Nút có khi nằm trong khung ô (popup có 2 ô số, vd. thụ lý), có khi nằm ngoài → không thấy trong ô thì lấy nút đầu của popup.
  */
 export async function dungSo(m: ManHinh, bm: Locator, nhan: string): Promise<string> {
   const o = m.oTheoNhan(nhan, bm);
   const ip = o.locator('input').first();
-  if (!(await ip.inputValue())) {
-    const trongO = m.nut(o, /Dùng số/);
-    await ((await trongO.count()) ? trongO : m.nut(bm, /Dùng số/)).click();
+  if (await ip.inputValue()) return ip.inputValue();
+  const trongO = m.nut(o, /Dùng số/).first();
+  const nut = (await trongO.count()) ? trongO : m.nut(bm, /Dùng số/).first();
+  if (await nut.waitFor({ timeout: 3_000 }).then(() => true).catch(() => false)) {
+    await nut.click();
+  } else if (await ip.isEnabled()) {
+    // Giao diện 11/11/2026: nhiều biểu mẫu bỏ nút "Dùng số" → tự nhập số ngẫu nhiên
+    await ip.fill(so8());
+  } else {
+    // Ô số bị khóa ("Chưa được cấp số") → số cấp khi ký, không nhập được
+    return '';
   }
-  await expect(ip, `Bấm "Dùng số" nhưng ô "${nhan}" vẫn trống`).not.toHaveValue('', { timeout: 10_000 });
+  await expect(ip, `Chưa điền được số vào ô "${nhan}"`).not.toHaveValue('', { timeout: 10_000 });
   return ip.inputValue();
 }
 

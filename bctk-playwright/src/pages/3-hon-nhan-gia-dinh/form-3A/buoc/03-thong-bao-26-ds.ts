@@ -36,7 +36,10 @@ export const buoc03: Buoc<DonNguon, TrangThai3A> = {
 
     if (tk.ten) await chonNguoiKy(m, bm, tk.ten);
     await m.chon(bm, 'Lý do xử lý', 'Thiếu nội dung bắt buộc khác của đơn khởi kiện');
-    await m.ngay(bm, 'Hạn sửa đổi, bổ sung', ngay(0));
+    // Ô hạn đổi từ ngày "Hạn sửa đổi, bổ sung" sang số ngày "Thời hạn sửa đổi, bổ sung (ngày)" (1–30, STG 10/11/2026)
+    const oSoNgay = m.oTheoNhan(/^\s*Thời hạn sửa đổi, bổ sung/, bm).locator('input').first();
+    if (await oSoNgay.isVisible().catch(() => false)) await oSoNgay.fill('15');
+    else await m.ngay(bm, 'Hạn sửa đổi, bổ sung', ngay(0));
     const soTB26 = await dungSo(m, bm, 'Số thông báo');
     await luuKyDong(m, bm);
     return { soTB26 };

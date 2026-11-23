@@ -112,6 +112,26 @@ export async function chonVienKiemSat(m: ManHinh, item: Locator, toaAn: string):
 }
 
 /**
+ * Bấm "Dùng số" nếu khung còn nút này rồi trả số đã điền. Từ 11/2026 nhiều popup bỏ nút "Dùng số"
+ * (ô số khóa, "Hệ thống cấp khi lưu") → trả '' và lấy số sau khi lưu bằng `soSauKhiLuu`.
+ */
+export async function dungSoNeuCo(m: ManHinh, khung: Locator, oSo: Locator, tenO: string): Promise<string> {
+  const coSan = await oSo.inputValue().catch(() => '');
+  if (coSan) return coSan;
+  const nut = m.nut(khung, /Dùng số/);
+  if (!(await nut.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true).catch(() => false))) return '';
+  await nut.click();
+  await expect(oSo, `Bấm "Dùng số" nhưng ô "${tenO}" vẫn trống`).not.toHaveValue('', { timeout: 10_000 });
+  return oSo.inputValue();
+}
+
+/** Số hệ thống cấp khi lưu: chờ ô số có giá trị (popup vẫn mở sau "Lưu"); không có thì trả '' */
+export async function soSauKhiLuu(oSo: Locator): Promise<string> {
+  await expect(oSo).not.toHaveValue('', { timeout: 15_000 }).catch(() => undefined);
+  return oSo.inputValue().catch(() => '');
+}
+
+/**
  * [Bước 06, 07] Tab "Phân công" › "Phân công" › `menu` → popup quyết định:
  *   Vai trò `vaiTro` → chọn ngẫu nhiên người được phân công → mũi tên thêm vào bảng
  *   → "Dùng số" → "Lưu" → "Ký logic" → "Đóng".
@@ -140,19 +160,24 @@ export async function phanCongVaKy(m: ManHinh, menu: string, vaiTro: string, loa
   await bm.locator('button:has(.anticon-arrow-down)').first().click();
   await bm.locator('tbody tr').filter({ hasText: nguoi }).first().waitFor({ timeout: 15_000 });
 
-  // Nút link "Dùng số <số gợi ý>" dưới ô "Số quyết định" → bấm để điền số
+  // Nút link "Dùng số <số gợi ý>" dưới ô "Số quyết định" (popup còn nút này) → bấm để điền số
   const oSo = m.oTheoNhan('Số quyết định', bm).locator('input').first();
-  await m.nut(bm, /Dùng số/).click();
-  await expect(oSo, 'Bấm "Dùng số" nhưng ô "Số quyết định" vẫn trống').not.toHaveValue('', { timeout: 10_000 });
-  const soQD = await oSo.inputValue();
+  let soQD = await dungSoNeuCo(m, bm, oSo, 'Số quyết định');
 
   await m.nut(bm, 'Lưu').click();
   await m.choThongBao(/Lưu quyết định thành công/);
+  soQD ||= await soSauKhiLuu(oSo);
   const nutKy = m.nut(bm, /Ký logic/);
   await nutKy.waitFor({ timeout: 30_000 });
   await nutKy.click();
   await m.choThongBao(/Ký logic thành công/);
   await m.nut(bm, 'Đóng').click();
   await bm.waitFor({ state: 'hidden', timeout: 15_000 }).catch(() => undefined);
+  if (!soQD) {
+    // Ô số vẫn trống sau khi lưu → đọc ở bảng quyết định phân công
+    await m.choBang(muc);
+    const dong = muc.locator('.ant-table-row').filter({ hasText: vaiTro }).filter({ hasText: nguoi }).first();
+    soQD = await m.docCot(dong, 'Số QĐ').catch(() => '');
+  }
   return { soQD, nguoi };
 }

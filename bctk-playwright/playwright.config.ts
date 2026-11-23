@@ -65,7 +65,7 @@ export const TUY_CHON_TRINH_DUYET = {
 };
 
 /** Spec chạy luồng nhiều tài khoản: tự đăng nhập từng tài khoản, không dùng phiên của auth.setup */
-const SPEC_LUONG = /[\\/]form-(1A|1A1|1B|1D1|2A|2C|2D|3A|5A|5B|5C|5D|6A|6B|6C|6D|10A|10B|10C|10E|10G|10H|10I|10K)[\\/].*\.spec\.ts$/;
+const SPEC_LUONG = /[\\/]form-(1A|1A1|1B|1D1|2A|2B|2C|2D|3A|3B|4A|4B|5A|5B|5C|5D|6A|6B|6C|6D|10A|10B|10C|10E|10G|10H|10I|10K)[\\/].*\.spec\.ts$/;
 
 export default defineConfig({
   testDir: './src/tests',

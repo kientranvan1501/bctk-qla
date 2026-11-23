@@ -46,7 +46,8 @@ export const buoc03: Buoc<VuNguon, TrangThai1A1> = {
     // ── 1. Thông tin pháp nhân ──
     await m.chon(d, 'Đối tượng phạm tội', 'Pháp nhân thương mại');
     await m.oTheoNhan('Tên pháp nhân thương mại', d).waitFor({ timeout: 15_000 });
-    await m.radio(d, 'Bị can đầu vụ', lan === 1 ? 'Có' : 'Không');
+    // Từ 11/2026 nhãn đổi thành "Pháp nhân thương mại đầu vụ" (trước: "Bị can đầu vụ")
+    await m.radio(d, /^\s*(Pháp nhân thương mại|Bị can) đầu vụ/, lan === 1 ? 'Có' : 'Không');
     const tenPhapNhan = `${ngauNhien(LOAI_CONG_TY)} ${ngauNhien(NGANH)} ${ngauNhien(HO_CONG_TY)} ${soNgauNhien(3)}`;
     await m.nhap(d, 'Tên pháp nhân thương mại', tenPhapNhan);
     const maSoThue = await m.nhap(d, 'Mã số doanh nghiệp', '0' + soNgauNhien(9));

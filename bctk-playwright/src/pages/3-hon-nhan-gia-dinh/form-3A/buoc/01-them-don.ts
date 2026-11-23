@@ -9,27 +9,13 @@ const ngauNhien = <T>(ds: T[]) => ds[Math.floor(Math.random() * ds.length)];
 const soNgauNhien = (doDai: number) => Array.from({ length: doDai }, () => Math.floor(Math.random() * 10)).join('');
 
 /**
- * Mục lá của nhóm "Vụ án ly hôn" trong cây "Quan hệ pháp luật (Thống kê)" (đo trên STG 27/10/2026).
- * Bỏ "Các nguyên nhân khác" vì nhóm khác cũng có mục trùng tên → gõ tìm dễ trúng nhầm.
+ * Quan hệ pháp luật (Thống kê) theo thao tác ghi tay 10/11/2026. Các mục nhóm "Vụ án ly hôn" mở tab Yêu cầu
+ * dạng ly hôn (con chung, tài sản chung) — lưu tab đó đang bị máy chủ STG trả 500 → dùng mục tranh chấp.
  */
-const LY_DO_LY_HON = [
-  'Mâu thuẫn gia đình',
-  'Bạo lực gia đình',
-  'Ngoại tình',
-  'Bệnh tật, không có con',
-  'Do nghiện ma tuý, rượu chè, cờ bạc',
-  'Một bên ở nước ngoài',
-  'Một bên bị mất tích',
-  'Mâu thuẫn về kinh tế',
-];
+const QUAN_HE_PHAP_LUAT = 'Tranh chấp về chia tài sản sau khi ly hôn';
+/** Lý do không tiến hành hòa giải — người dùng chọn mục này khi thao tác */
+const LY_DO_KHONG_HOA_GIAI = /^\s*Người bị kiện đã được mời/;
 
-/** Mô tả tài sản theo loại tài sản chung */
-const MO_TA_TAI_SAN: Record<string, string> = {
-  'Bất động sản (Đất, nhà…)': 'Nhà đất tại số 12 ngõ 5 Kim Mã, Ba Đình, Hà Nội; GCN QSDĐ số CS 123456',
-  Tiền: 'Tiền mặt tích lũy chung của vợ chồng',
-  'Sổ tiết kiệm': 'Sổ tiết kiệm tại Ngân hàng Vietcombank đứng tên chồng',
-  Vàng: 'Vàng SJC 9999 do vợ chồng mua trong thời kỳ hôn nhân',
-};
 /** Ngày sinh dd/mm/yyyy, năm trong khoảng 1960–2006 (theo hướng dẫn) */
 const ngaySinh = () =>
   `${String(1 + Math.floor(Math.random() * 28)).padStart(2, '0')}/${String(1 + Math.floor(Math.random() * 12)).padStart(2, '0')}/${1960 + Math.floor(Math.random() * 47)}`;
@@ -39,14 +25,11 @@ const ngaySinh = () =>
  *
  *  Tab 1 "Thông tin đơn": Trực tiếp · ngày làm đơn ngẫu nhiên ≤ ngày nhận
  *        · số tiếp nhận tự sinh (hệ thống chưa sinh thì điền số ngẫu nhiên 5–7 chữ số) · người nhận đơn
- *        · Hôn nhân và gia đình · Đơn khởi kiện · quan hệ pháp luật (Thống kê) = mục ngẫu nhiên trong nhóm
- *          "Vụ án ly hôn" (chỉ nhóm này mới có các mục ly hôn ở tab Yêu cầu như hướng dẫn)
- *        · "Không tiến hành hòa giải tại Tòa án" + lý do (ngẫu nhiên) → Tiếp theo
+ *        · Hôn nhân và gia đình · Đơn khởi kiện · quan hệ pháp luật (Thống kê) = "Tranh chấp về chia tài sản sau khi ly hôn"
+ *        · "Không tiến hành hòa giải tại Tòa án" + lý do "Người bị kiện đã được mời…" → Tiếp theo
  *  Tab 2 "Đương sự": Thêm người tham gia → Cá nhân · Người khởi kiện (… → "Lưu & Thêm mới")
  *        → Cá nhân · Người bị kiện (… → "Lưu") → Tiếp theo
- *  Tab 3 "Yêu cầu": 1. Lý do ly hôn · 2. "Có con chung" (họ tên, ngày sinh, giới tính, người nuôi dưỡng,
- *        "Không yêu cầu cấp dưỡng") · 3. "Có tài sản chung" (loại, mô tả, giá trị, phương thức chia, phần nhận)
- *        · 4. "Không nợ chung" → Tiếp theo
+ *  Tab 3 "Yêu cầu": Nội dung yêu cầu · Người khởi kiện → "Thêm mới" → Tiếp theo
  *  Tab 4 "Tài liệu đính kèm" → Tiếp theo
  *  Tab 5 "Hoàn thành" → "Xử lý đơn" → sang trang chi tiết đơn (ghi lại link)
  *
@@ -91,7 +74,7 @@ export const buoc01: Buoc<DonNguon, TrangThai3A> = {
       if (!/Hôn nhân/i.test(await m.docGiaTri('Loại đơn', main))) await m.chon(main, 'Loại đơn', /Hôn nhân/i);
       if ((await m.docGiaTri('Phân loại đơn', main)) !== 'Đơn khởi kiện') await m.chon(main, 'Phân loại đơn', 'Đơn khởi kiện');
 
-      const qhpl = await chonQuanHePhapLuat(m, m.oTheoNhan('Quan hệ pháp luật (Thống kê)', main), ngauNhien(LY_DO_LY_HON));
+      const qhpl = await chonQuanHePhapLuat(m, m.oTheoNhan('Quan hệ pháp luật (Thống kê)', main), QUAN_HE_PHAP_LUAT);
       // "Quan hệ pháp luật chi tiết" tự điền theo mục vừa chọn — giữ nguyên
       await expect(m.oTheoNhan('Quan hệ pháp luật chi tiết', main).locator('input')).not.toHaveValue('', { timeout: 10_000 });
 
@@ -99,7 +82,22 @@ export const buoc01: Buoc<DonNguon, TrangThai3A> = {
       const khongHoaGiai = main.locator('.ant-radio-wrapper').filter({ hasText: /^\s*Không tiến hành h(?:òa|oà) giải tại Tòa án\s*$/ }).first();
       if (!(await khongHoaGiai.locator('input').isChecked())) await khongHoaGiai.click();
       await m.oTheoNhan(/Lý do không tiến hành h(?:òa|oà) giải/, main).waitFor({ timeout: 10_000 });
-      lyDoKhongHoaGiai = await m.chon(main, /Lý do không tiến hành h(?:òa|oà) giải/);
+      // Chọn như thao tác tay: bấm ô → bấm dòng chữ lý do. m.chon() hay hụt ở ô này (dropdown vừa mở đã đóng,
+      // 10/11/2026) → thử tối đa 3 lần, mỗi lần kiểm tra ô đã nhận giá trị
+      const oLyDo = m.oTheoNhan(/Lý do không tiến hành h(?:òa|oà) giải/, main);
+      const daChon = oLyDo.locator('.ant-select-selection-item').first();
+      for (let lan = 1; !(await daChon.isVisible().catch(() => false)); lan++) {
+        await m.page.waitForTimeout(800);
+        await oLyDo.locator('.ant-select-selector').first().click();
+        const muc = m.page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option')
+          .filter({ hasText: LY_DO_KHONG_HOA_GIAI }).first();
+        const thay = await muc.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false);
+        if (thay) await muc.click().catch(() => undefined);
+        else await m.page.keyboard.press('Escape').catch(() => undefined);
+        await m.page.waitForTimeout(500);
+        if (lan >= 3 && !(await daChon.isVisible().catch(() => false))) throw new Error('Không chọn được "Lý do không tiến hành hòa giải"');
+      }
+      lyDoKhongHoaGiai = ((await daChon.getAttribute('title')) || (await daChon.innerText())).trim();
       await tiepTheo('Đương sự');
       return qhpl;
     });
@@ -121,47 +119,16 @@ export const buoc01: Buoc<DonNguon, TrangThai3A> = {
     });
 
     // ── Tab 3 · Yêu cầu ──
-    await test.step('Tab 3 · Yêu cầu (ly hôn, con chung, tài sản chung, nợ chung)', async () => {
-      const radio = (chu: string) => main.locator('.ant-radio-wrapper').filter({ hasText: dungChu(chu) }).first();
-      const chonRadio = async (chu: string) => {
-        if (!(await radio(chu).locator('input').isChecked())) await radio(chu).click();
-        await m.page.waitForTimeout(500);
-      };
-      // Ô "Yêu cầu" hệ thống tự điền ("Ông/Bà … yêu cầu ly hôn với ông/bà …") — giữ nguyên
-      await main.locator('textarea[placeholder="Nhập lý do ly hôn"]').fill(ngauNhien([
-        'Vợ chồng mâu thuẫn kéo dài, không thể hàn gắn, mục đích hôn nhân không đạt được',
-        'Vợ chồng bất đồng quan điểm sống, thường xuyên cãi vã, đã sống ly thân',
-        'Không còn tình cảm, hai bên đã nhiều lần hòa giải nhưng không thành',
+    await test.step('Tab 3 · Yêu cầu (nội dung yêu cầu của người khởi kiện → Thêm mới)', async () => {
+      await m.nhap(main, 'Nội dung yêu cầu', ngauNhien([
+        'Yêu cầu Tòa án chia tài sản chung sau khi ly hôn theo quy định của pháp luật',
+        'Yêu cầu chia quyền sử dụng đất và nhà ở là tài sản chung của vợ chồng sau khi ly hôn',
+        'Yêu cầu chia khoản tiền tiết kiệm chung hình thành trong thời kỳ hôn nhân',
       ]));
-
-      // 2. Con chung — một dòng con chung (các ô của dòng có id danhSachConChung_0_…)
-      await chonRadio('Có con chung');
-      await main.locator('[id="danhSachConChung_0_hoVaTen"]').fill(hoTen());
-      const oNgaySinhCon = main.locator('[id="danhSachConChung_0_ngaySinh"]');
-      await oNgaySinhCon.click();
-      await oNgaySinhCon.fill(ngay(-(365 * (3 + Math.floor(Math.random() * 12)) + Math.floor(Math.random() * 300))));
-      await oNgaySinhCon.press('Enter');
-      await chonTheoId(m, main, 'danhSachConChung_0_gioiTinh');
-      await chonTheoId(m, main, 'danhSachConChung_0_idNguoiNuoiCon');
-      await chonTheoId(m, main, 'danhSachConChung_0_maYeuCauCapDuong', 'Không yêu cầu cấp dưỡng');
-
-      // 3. Tài sản chung — một dòng tài sản (id danhSachTaiSanChung_0_…)
-      await chonRadio('Có tài sản chung');
-      const loaiTaiSan = await chonTheoId(m, main, 'danhSachTaiSanChung_0_maLoaiTaiSan');
-      const oMoTaLoai = main.locator('[id="danhSachTaiSanChung_0_moTaLoaiTaiSan"]');
-      if (await oMoTaLoai.isEnabled()) await oMoTaLoai.fill('Xe ô tô con'); // chỉ mở khi loại là "Khác"
-      await main.locator('[id="danhSachTaiSanChung_0_moTaTaiSan"]').fill(MO_TA_TAI_SAN[loaiTaiSan] ?? 'Tài sản chung hình thành trong thời kỳ hôn nhân');
-      const tongGiaTri = (5 + Math.floor(Math.random() * 45)) * 100_000_000;
-      await main.locator('[id="danhSachTaiSanChung_0_giaTriTamTinh"]').fill(String(tongGiaTri));
-      await chonTheoId(m, main, 'danhSachTaiSanChung_0_maPhuongThucChia');
-      // "Chia đôi" thì hệ thống tự tính và khóa ô phần nhận; các phương thức khác tự điền số ≤ tổng giá trị
-      const oPhanNhan = main.locator('[id="danhSachTaiSanChung_0_giaTriPhanNhan"]');
-      if ((await oPhanNhan.isEnabled()) && !(await oPhanNhan.inputValue())) {
-        await oPhanNhan.fill(String(Math.round((tongGiaTri * (20 + Math.floor(Math.random() * 61))) / 100)));
-      }
-
-      // 4. Nợ chung
-      await chonRadio('Không nợ chung');
+      await m.chon(main, 'Người khởi kiện', nguoiKhoiKien);
+      // "Thêm mới" đưa yêu cầu vừa nhập vào danh sách yêu cầu của đơn
+      await m.nut(main, 'Thêm mới').first().click();
+      await m.choTaiXong(1000);
       await tiepTheo('Tài liệu đính kèm');
     });
 
@@ -186,28 +153,6 @@ export const buoc01: Buoc<DonNguon, TrangThai3A> = {
     });
   },
 };
-
-/**
- * Chọn trong ô select nằm ở bảng con chung / tài sản chung (không có nhãn, chỉ có id của input).
- * Dropdown có lúc bấm một lần không mở (ô vừa chọn trước còn giữ focus) → bấm lại tối đa 3 lần.
- * @param giaTri chữ của mục cần chọn; bỏ trống = chọn ngẫu nhiên. Trả về chữ của mục đã chọn.
- */
-async function chonTheoId(m: ManHinh, khung: Locator, id: string, giaTri?: string): Promise<string> {
-  const o = khung.locator('.ant-select').filter({ has: m.page.locator(`[id="${id}"]`) }).first();
-  const dd = m.page.locator(`.ant-select-dropdown:has([id="${id}_list"])`);
-  for (let lan = 0; lan < 3 && !(await dd.isVisible().catch(() => false)); lan++) {
-    await o.locator('.ant-select-selector').click();
-    await m.page.waitForTimeout(800);
-  }
-  const cacMuc = dd.locator('.ant-select-item-option:not(.ant-select-item-option-disabled)');
-  await cacMuc.first().waitFor({ timeout: 10_000 });
-  // Tên người trong danh sách có kèm dòng tư cách ("Lê Văn Quân\nNgười khởi kiện") → lấy title
-  const ds = await cacMuc.evaluateAll(es => es.map(e => e.getAttribute('title') || (e as HTMLElement).innerText.trim()));
-  const chu = giaTri ?? ngauNhien(ds);
-  await cacMuc.nth(ds.indexOf(chu)).click();
-  await expect(o.locator('.ant-select-selection-item').first(), `Chưa chọn được ${id}`).not.toBeEmpty({ timeout: 5_000 });
-  return chu;
-}
 
 /**
  * Ô "Quan hệ pháp luật (Thống kê)" là TreeSelect: cấp 1 có mục lá và nhóm (có mục con).

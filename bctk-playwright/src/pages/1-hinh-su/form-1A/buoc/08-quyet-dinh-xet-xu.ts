@@ -1,9 +1,9 @@
-import { expect } from '@playwright/test';
+import { Locator, expect } from '@playwright/test';
 import { Buoc } from '../../../common/buoc';
-import { chuaChu } from '../../../base.page';
+import { ManHinh } from '../../../base.page';
 import { TrangThai1A, VuNguon } from '../cau-hinh-1A';
 import { ngay, ngayLamViec } from '../../../../utils/fake-data';
-import { moVuAn } from './chung';
+import { dungSoNeuCo, moVuAn, soSauKhiLuu } from './chung';
 
 /**
  * BƯỚC 08 · Quyết định đưa vụ án ra xét xử sơ thẩm, ký logic
@@ -30,9 +30,11 @@ export const buoc08: Buoc<VuNguon, TrangThai1A> = {
     const daCo = muc.locator('.ant-table-row').filter({ hasText: 'Quyết định đưa vụ án ra xét xử' }).first();
     if (await daCo.count()) {
       const dong = (await daCo.innerText()).replace(/\s+/g, ' ');
-      if (!/Đã ký/.test(dong)) throw new Error(`Quyết định đưa vụ án ra xét xử đã lập nhưng chưa ký — ký tay hoặc xóa rồi chạy lại: ${dong}`);
+      const daKy = /Đã ký/.test(dong) || (/hiệu lực/.test(dong) && !/Chưa có hiệu lực/.test(dong));
+      // Đã lưu nhưng chưa ký (lượt trước dừng ở bước ký) → mở lại bằng nút sửa của dòng rồi ký
+      const soDaKy = daKy ? '' : await moLaiVaKy(m, daCo);
       return {
-        soQDXetXu: dong.match(/(\d+)\/\d{4}\/QĐXXST/)?.[1] ?? '',
+        soQDXetXu: soDaKy || (dong.match(/(\d+)\/\d{4}\/QĐXXST/)?.[1] ?? ''),
         ngayXetXu: tt.ngayXetXu ?? dong.match(/\d{2}\/\d{2}\/\d{4}/)?.[0] ?? ngayLamViec(),
       };
     }
@@ -44,10 +46,9 @@ export const buoc08: Buoc<VuNguon, TrangThai1A> = {
 
     await m.ngay(bm, 'Ngày quyết định', ngay(0));
     const oSo = m.oTheoNhan('Số quyết định', bm).locator('input').first();
-    await m.nut(bm, /Dùng số/).click();
-    await expect(oSo, 'Bấm "Dùng số" nhưng ô "Số quyết định" vẫn trống').not.toHaveValue('', { timeout: 10_000 });
+    let soQD = await dungSoNeuCo(m, bm, oSo, 'Số quyết định');
     const oKy = m.oTheoNhan('Người ký', bm);
-    if (tk.ten && !(await oKy.locator('.ant-select-selection-item').filter({ hasText: tk.ten }).count())) await m.chonTrong(oKy, chuaChu(tk.ten));
+    if (tk.ten && !(await oKy.locator('.ant-select-selection-item').filter({ hasText: tk.ten }).count())) await m.chonTrong(oKy, tk.ten);
 
     // Chọn lịch xét xử (lịch tháng): bấm ô ngày → form "Thêm lịch xét xử (mở phiên tòa)"
     const ngayXetXu = ngayLamViec();
@@ -87,13 +88,39 @@ export const buoc08: Buoc<VuNguon, TrangThai1A> = {
 
     await m.nut(bm, 'Lưu').click();
     await m.choThongBao(/Lưu quyết định thành công/);
-    const soQD = await oSo.inputValue();
-    const nutKy = m.nut(bm, 'Ký logic');
-    await nutKy.waitFor({ timeout: 30_000 });
-    await nutKy.click();
-    await m.choThongBao(/Ký logic thành công/);
-    await m.nut(bm, 'Đóng').click();
-    await bm.waitFor({ state: 'hidden', timeout: 15_000 }).catch(() => undefined);
+    soQD ||= await soSauKhiLuu(oSo);
+    if (!soQD) {
+      // Từ 11/2026: số cấp khi lưu nhưng popup không nạp lại số, bấm "Ký logic" quay mãi (Vụ 01 VA26-007887, 11/11)
+      // → đóng, mở lại quyết định từ bảng (đã có số) rồi ký
+      await m.nut(bm, 'Đóng').click();
+      await bm.waitFor({ state: 'hidden', timeout: 15_000 }).catch(() => undefined);
+      await m.choBang(muc);
+      soQD = await moLaiVaKy(m, muc.locator('.ant-table-row').filter({ hasText: 'Quyết định đưa vụ án ra xét xử' }).first());
+      return { soQDXetXu: soQD, ngayXetXu };
+    }
+    await kyLogic(m, bm);
     return { soQDXetXu: soQD, ngayXetXu };
   },
 };
+
+/** "Ký logic" trong popup quyết định → "Ký logic thành công" → "Đóng" (staging chậm: chờ thông báo tới 90s) */
+async function kyLogic(m: ManHinh, bm: Locator) {
+  const nutKy = m.nut(bm, 'Ký logic');
+  await nutKy.waitFor({ timeout: 30_000 });
+  await nutKy.click();
+  await m.choThongBao(/Ký logic thành công/, 90_000);
+  await m.nut(bm, 'Đóng').click();
+  await bm.waitFor({ state: 'hidden', timeout: 15_000 }).catch(() => undefined);
+}
+
+/** Mở lại quyết định đưa vụ án ra xét xử đã lưu (nút sửa ở cột Thao tác), đọc số rồi ký logic; trả số quyết định */
+async function moLaiVaKy(m: ManHinh, dong: Locator): Promise<string> {
+  await dong.locator('button:has(.anticon-edit)').first().click();
+  const bm = m.popup('Quyết định đưa vụ án ra xét xử sơ thẩm');
+  await bm.waitFor({ timeout: 30_000 });
+  await m.choTaiXong();
+  const oSo = m.oTheoNhan('Số quyết định', bm).locator('input').first();
+  const soQD = await soSauKhiLuu(oSo);
+  await kyLogic(m, bm);
+  return soQD;
+}

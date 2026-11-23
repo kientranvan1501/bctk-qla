@@ -30,6 +30,9 @@
     "form:3A": "playwright test --project=luong src/tests/3-hon-nhan-gia-dinh/form-3A",
     "form:3A:headed": "playwright test --project=luong src/tests/3-hon-nhan-gia-dinh/form-3A --headed",
     "form:3A:ui": "playwright test --ui --project=luong src/tests/3-hon-nhan-gia-dinh/form-3A",
+    "form:4A": "playwright test --project=luong src/tests/4-kinh-doanh-thuong-mai/form-4A",
+    "form:4A:headed": "playwright test --project=luong src/tests/4-kinh-doanh-thuong-mai/form-4A --headed",
+    "form:4A:ui": "playwright test --ui --project=luong src/tests/4-kinh-doanh-thuong-mai/form-4A",
     "form:10A": "playwright test --project=luong src/tests/10-hoa-giai/form-10A",
     "form:10A:headed": "playwright test --project=luong src/tests/10-hoa-giai/form-10A --headed",
     "form:10A:ui": "playwright test --ui --project=luong src/tests/10-hoa-giai/form-10A",
@@ -86,7 +89,16 @@
     "form:5D:ui": "playwright test --ui --project=luong src/tests/5-lao-dong/form-5D",
     "form:6D": "playwright test --project=luong src/tests/6-hanh-chinh/form-6D",
     "form:6D:headed": "playwright test --project=luong src/tests/6-hanh-chinh/form-6D --headed",
-    "form:6D:ui": "playwright test --ui --project=luong src/tests/6-hanh-chinh/form-6D"
+    "form:6D:ui": "playwright test --ui --project=luong src/tests/6-hanh-chinh/form-6D",
+    "form:2B": "playwright test --project=luong src/tests/2-dan-su/form-2B",
+    "form:2B:headed": "playwright test --project=luong src/tests/2-dan-su/form-2B --headed",
+    "form:2B:ui": "playwright test --ui --project=luong src/tests/2-dan-su/form-2B",
+    "form:3B": "playwright test --project=luong src/tests/3-hon-nhan-gia-dinh/form-3B",
+    "form:3B:headed": "playwright test --project=luong src/tests/3-hon-nhan-gia-dinh/form-3B --headed",
+    "form:3B:ui": "playwright test --ui --project=luong src/tests/3-hon-nhan-gia-dinh/form-3B",
+    "form:4B": "playwright test --project=luong src/tests/4-kinh-doanh-thuong-mai/form-4B",
+    "form:4B:headed": "playwright test --project=luong src/tests/4-kinh-doanh-thuong-mai/form-4B --headed",
+    "form:4B:ui": "playwright test --ui --project=luong src/tests/4-kinh-doanh-thuong-mai/form-4B"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.0",

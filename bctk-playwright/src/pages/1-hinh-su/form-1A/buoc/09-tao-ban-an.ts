@@ -1,10 +1,10 @@
 import { Locator, expect, test } from '@playwright/test';
 import { Buoc } from '../../../common/buoc';
-import { ManHinh, chuaChu, dungChu } from '../../../base.page';
+import { ManHinh, dungChu } from '../../../base.page';
 import { TrangThai1A, VuNguon } from '../cau-hinh-1A';
 import { hoTen } from '../../../../utils/fake-data';
 import { TaiKhoan, vksCuaToa } from '../../../../utils/tai-khoan';
-import { moVuAn, ngauNhien } from './chung';
+import { dungSoNeuCo, moVuAn, ngauNhien, soSauKhiLuu } from './chung';
 
 const NHAN_THAN = ['Nhân thân tốt', 'Chưa có tiền án, tiền sự', 'Có nhân thân tốt, chấp hành tốt chính sách pháp luật tại địa phương'];
 
@@ -149,26 +149,37 @@ async function dienBanAnMoi(m: ManHinh, toiDanh: string, vks: string) {
 }
 
 /**
- * Popup "Bản án (dự thảo đã lưu)": Người ký = chủ tài khoản (mới "Ký logic" được ngay) · "Dùng số"
- * · Ngày bản án = ngày xét xử → "Lưu" (chưa hiện "Ký logic" thì điền lại, lưu lần nữa)
+ * Popup "Bản án (dự thảo đã lưu)": Người ký = chủ tài khoản (mới "Ký logic" được ngay) → "Lưu"
+ * → "Lấy số" (từ 11/2026: số và ngày bản án khóa, hệ thống cấp khi bấm "Lấy số", nút chỉ mở sau khi đã Lưu)
  * → "Ký logic" → xác nhận → "Đóng".
+ * Giao diện cũ (ô ngày mở, có "Dùng số"): Dùng số · Ngày bản án = ngày xét xử rồi Lưu.
  * @returns số bản án
  */
 async function soNgayVaKy(m: ManHinh, d: Locator, tk: TaiKhoan, ngayXetXu: string): Promise<string> {
   const oKy = m.oTheoNhan(/Người ký/, d);
   const oSo = d.locator('#soBanAn');
+  const oNgay = d.locator('#ngayBanAn');
   const nutKy = m.nut(d, 'Ký logic');
+  const nutLaySo = m.nut(d, /^\s*Lấy số\s*$/);
   for (let lan = 1; lan <= 2 && !(await nutKy.isVisible().catch(() => false)); lan++) {
-    if (tk.ten && !(await oKy.locator('.ant-select-selection-item').filter({ hasText: tk.ten }).count())) await m.chonTrong(oKy, chuaChu(tk.ten));
-    if (!(await oSo.inputValue())) await m.nut(d, /Dùng số/).click();
-    await expect(oSo, 'Bấm "Dùng số" nhưng ô "Số bản án" vẫn trống').not.toHaveValue('', { timeout: 10_000 });
-    if ((await d.locator('#ngayBanAn').inputValue()) !== ngayXetXu) await m.ngay(d, 'Ngày bản án', ngayXetXu);
+    // Danh sách người ký là danh sách ảo (chỉ vẽ vài người đầu) → truyền chuỗi để gõ tên lọc, không lọc theo mục đang vẽ
+    if (tk.ten && !(await oKy.locator('.ant-select-selection-item').filter({ hasText: tk.ten }).count())) await m.chonTrong(oKy, tk.ten);
+    if (!(await oNgay.isDisabled().catch(() => true))) {
+      await dungSoNeuCo(m, d, oSo, 'Số bản án');
+      if ((await oNgay.inputValue()) !== ngayXetXu) await m.ngay(d, 'Ngày bản án', ngayXetXu);
+    }
     await m.nut(d, 'Lưu').click();
     await m.choThongBao(/Đã lưu bản án/);
     await m.choTaiXong(1500);
+    if (!(await oSo.inputValue().catch(() => '')) && (await nutLaySo.waitFor({ timeout: 10_000 }).then(() => true).catch(() => false))) {
+      await nutLaySo.click();
+      await m.dongYTatCaXacNhan();
+      await expect(oSo, 'Bấm "Lấy số" nhưng ô "Số bản án" vẫn trống').not.toHaveValue('', { timeout: 30_000 });
+      await m.choTaiXong(1000);
+    }
   }
   await expect(nutKy, 'Lưu xong vẫn chưa có nút "Ký logic" (người ký phải là chủ tài khoản, đã có số bản án)').toBeVisible({ timeout: 10_000 });
-  const soBanAn = await oSo.inputValue();
+  const soBanAn = await soSauKhiLuu(oSo);
 
   await nutKy.click();
   const xacNhan = m.popup('Xác nhận ký logic');
@@ -192,7 +203,7 @@ async function soNgayVaKy(m: ManHinh, d: Locator, tk: TaiKhoan, ngayXetXu: strin
  *  3. Nội dung vụ án · Ý kiến VKS: mỗi bị cáo một hình phạt đề nghị (xem `deNghiHinhPhat`)
  *  4. Nhận định của HĐXX → "Lấy theo ý kiến VKS" (đồng ý) · Nơi nhận
  *     → "Lưu" (tạo dự thảo — hệ thống bỏ người ký, số, ngày đã chọn)
- *  5. Popup "Bản án (dự thảo đã lưu)": Người ký lại · "Dùng số" · Ngày bản án = ngày xét xử (bước 08) → "Lưu"
+ *  5. Popup "Bản án (dự thảo đã lưu)": Người ký lại → "Lưu" → "Lấy số" (hệ thống cấp số, ngày bản án)
  *     → "Ký logic" (xác nhận) → "Đóng". Lượt trước dừng ở dự thảo thì bấm "Chỉnh sửa dự thảo" làm tiếp từ đây
  *  6. Cập nhật số, ngày bản án vào dòng của vụ trong output/1-hinh-su/output-ma-vu-an-form-1A.xlsx
  */

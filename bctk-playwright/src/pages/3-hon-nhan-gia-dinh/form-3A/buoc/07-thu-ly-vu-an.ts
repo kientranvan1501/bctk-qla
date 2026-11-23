@@ -3,7 +3,7 @@ import { DonNguon, TrangThai3A } from '../cau-hinh-3A';
 import { ngay } from '../../../../utils/fake-data';
 import { ORIGIN } from '../../../../../playwright.config';
 import { ManHinh } from '../../../base.page';
-import { chonNguoiKy, dungSo, moChiTietDon, popup } from './chung';
+import { chonNguoiKy, dungSoNeuMo, moChiTietDon, popup } from './chung';
 
 /**
  * BƯỚC 07 · Thụ lý vụ án (hướng dẫn B9.21–B9.23)
@@ -33,15 +33,19 @@ export const buoc07: Buoc<DonNguon, TrangThai3A> = {
       await m.choTaiXong();
 
       if (tk.ten) await chonNguoiKy(m, bm, tk.ten);
-      ngayThuLy = await m.ngay(bm, 'Ngày thụ lý', ngay(0));
-      soTBThuLy = await dungSo(m, bm, 'Số thông báo');
-      await dungSo(m, bm, 'Số thụ lý');
+      // Ô ngày / ô số có thể bị khóa (giao diện 11/11/2026: hệ thống tự lấy ngày, cấp số khi ký) → chỉ điền khi mở
+      const oNgay = m.oTheoNhan('Ngày thụ lý', bm).locator('input').first();
+      ngayThuLy = (await oNgay.isEnabled()) ? await m.ngay(bm, 'Ngày thụ lý', ngay(0)) : (await oNgay.inputValue()) || ngay(0);
+      soTBThuLy = await dungSoNeuMo(m, bm, 'Số thông báo');
+      await dungSoNeuMo(m, bm, 'Số thụ lý');
       await m.nut(bm, 'Lưu').click();
       await m.choThongBao(/Lưu quyết định thành công/);
       const nutKy = m.nut(bm, /Ký logic/);
       await nutKy.waitFor({ timeout: 30_000 });
       await nutKy.click();
       await m.choThongBao(/Ký logic thành công/);
+      // Số cấp khi ký → đọc lại trong popup trước khi đóng
+      if (!soTBThuLy) soTBThuLy = await m.oTheoNhan('Số thông báo', bm).locator('input').first().inputValue().catch(() => '');
       await m.nut(bm, 'Đóng').click();
       await bm.waitFor({ state: 'hidden', timeout: 15_000 }).catch(() => undefined);
       await m.choTaiXong(1500);

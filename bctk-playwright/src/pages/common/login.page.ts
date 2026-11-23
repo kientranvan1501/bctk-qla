@@ -136,7 +136,7 @@ export class PhienDangNhap {
    * Vào một URL (tương đối theo baseURL hoặc đầy đủ), phiên hết hạn thì đăng nhập lại rồi vào lại.
    * Sau đó chờ giao diện hiện (choGiaoDien): trang 404 → vào lại link; trang trống → F5.
    */
-  async vao(url: string) {
+  async vao(url: string, baoLoi = true) {
     await this.di(url);
     await this.page.waitForLoadState('domcontentloaded');
     await this.page.waitForTimeout(1500);
@@ -144,7 +144,7 @@ export class PhienDangNhap {
       await new LoginPage(this.page).dangNhap(this.taiKhoan, this.matKhau);
       await this.di(url);
     }
-    await this.choGiaoDien(url);
+    await this.choGiaoDien(url, 5, baoLoi);
   }
 
   /**
@@ -167,9 +167,9 @@ export class PhienDangNhap {
 
   /**
    * Hệ thống đôi khi nhảy sang trang 404 hoặc hiện trang trống (vd. Trang chủ trắng, vùng nội dung `main` không có chữ)
-   * → mở Dashboard rồi vào lại link (quaDashboard). Tối đa `soLan` lần rồi báo lỗi.
+   * → mở Dashboard rồi vào lại link (quaDashboard). Tối đa `soLan` lần rồi báo lỗi (`baoLoi` = false: trả false, để người gọi tự tải lại tiếp).
    */
-  private async choGiaoDien(url: string, soLan = 5) {
+  private async choGiaoDien(url: string, soLan = 5, baoLoi = true): Promise<boolean> {
     for (let lan = 1; ; lan++) {
       const la404 = LA_TRANG_404.test(this.page.url());
       const coNoiDung = !la404 && (await this.page
@@ -182,7 +182,8 @@ export class PhienDangNhap {
         }, undefined, { timeout: 15_000 })
         .then(() => true)
         .catch(() => false));
-      if (coNoiDung) return;
+      if (coNoiDung) return true;
+      if (lan >= soLan && !baoLoi) return false;
       if (lan >= soLan) throw new Error(`Trang ${la404 ? '404' : 'trống'} sau ${soLan} lần tải lại (đang ở ${this.page.url()}): ${url}`);
       await this.quaDashboard(url);
     }
@@ -192,30 +193,35 @@ export class PhienDangNhap {
    * Vào `url` rồi chờ `dau` (dấu hiệu giao diện đã hiện, vd. tab của trang chi tiết).
    * Chưa hiện: còn đúng link (trang trống, vd. Trang chủ trắng) → F5; bị đẩy sang trang khác (Trang chủ, 404) → vào lại link.
    * Hiện rồi nhưng có hộp "Hệ thống vừa gặp lỗi" (máy chủ báo 502/500 khi tải dữ liệu, trang thiếu dữ liệu) → "Bỏ qua" rồi F5.
-   * Lặp đến khi hiện, tối đa `soLan` lần rồi báo lỗi.
+   * Lặp đến khi hiện — giới hạn theo THỜI GIAN (`thoiGian`, mặc định 6 phút, test được 10 phút) chứ không theo số lần:
+   * 10/11 4A Đơn 01 bước 02 trang chi tiết đơn trống 5 lần liền thì vao() báo lỗi ngay, chưa kịp vào vòng chờ này.
    */
-  async vaoCho(url: string, dau: Locator, soLan = 6) {
+  async vaoCho(url: string, dau: Locator, thoiGian = 6 * 60_000) {
     const dich = new URL(url, TUY_CHON_TRINH_DUYET.baseURL);
     const hopLoi = this.page.locator('.ant-modal-confirm:visible').filter({ hasText: /Hệ thống vừa gặp lỗi|Máy chủ báo lỗi/ }).first();
-    await this.vao(url);
+    const hetHan = Date.now() + thoiGian;
+    // Trang trống cũng không dừng ở đây — vòng dưới tải lại tiếp đến khi `dau` hiện
+    await this.vao(url, false);
     for (let lan = 1; ; lan++) {
       const daHien = await dau.waitFor({ timeout: 20_000 }).then(() => true).catch(() => false);
       // Hộp lỗi bật ra ngay sau khi các API của trang trả về → chờ thêm chút cho chắc
       const coLoi = daHien && (await hopLoi.waitFor({ timeout: 3_000 }).then(() => true).catch(() => false));
       if (daHien && !coLoi) return;
-      if (lan >= soLan) {
-        throw new Error(`${coLoi ? `Máy chủ vẫn báo lỗi (${(await hopLoi.innerText()).replace(/\s+/g, ' ')})` : 'Giao diện không hiện'} sau ${soLan} lần (đang ở ${this.page.url()}): ${url}`);
+      if (Date.now() >= hetHan) {
+        throw new Error(`${coLoi ? `Máy chủ vẫn báo lỗi (${(await hopLoi.innerText()).replace(/\s+/g, ' ')})` : 'Giao diện không hiện'} sau ${lan} lần tải lại / ${Math.round(thoiGian / 60_000)} phút (đang ở ${this.page.url()}): ${url}`);
       }
       if (coLoi) await hopLoi.locator('button').filter({ hasText: 'Bỏ qua' }).first().evaluate(b => (b as HTMLElement).click()).catch(() => undefined);
       const hienTai = new URL(this.page.url());
-      if (coLoi && hienTai.pathname === dich.pathname && hienTai.search === dich.search) {
-        // Máy chủ báo lỗi khi tải dữ liệu → F5 là đủ
+      const dungLink = hienTai.pathname === dich.pathname && hienTai.search === dich.search;
+      if (dungLink && (coLoi || lan % 2 === 1)) {
+        // Máy chủ báo lỗi khi tải dữ liệu, hoặc trang trống mà vẫn đúng link → F5 (xen kẽ với cách dưới)
         await this.page.reload();
         await this.page.waitForLoadState('domcontentloaded');
+        await this.page.waitForTimeout(1500);
       } else {
-        // Trang trắng / 404 / bị đẩy sang trang khác → qua Dashboard rồi vào lại link
+        // Trang trắng lần nữa / 404 / bị đẩy sang trang khác → qua Dashboard rồi vào lại link
         await this.quaDashboard(url);
-        await this.choGiaoDien(url);
+        await this.choGiaoDien(url, 2, false);
       }
     }
   }

@@ -1,6 +1,6 @@
 # Hướng dẫn cài đặt và sử dụng bctk-playwright
 
-Bộ kịch bản Playwright **tự tạo vụ án** trên Hệ thống quản lý án (môi trường STG) để có dữ liệu cho các biểu mẫu Báo cáo – thống kê (1A1, 1B, 2A, 2C, 3A, 5A–5D, 6A–6D, 10A/C/E/G/I…).
+Bộ kịch bản Playwright **tự tạo vụ án** trên Hệ thống quản lý án (môi trường STG) để có dữ liệu cho các biểu mẫu Báo cáo – thống kê (1A1, 1B, 2A, 2C, 3A, 4A, 5A–5D, 6A–6D, 10A/C/E/G/I…).
 
 Mỗi biểu mẫu là một **luồng** gồm nhiều **bước** (thêm đơn → phân công → thụ lý → … → bản án). Một luồng đăng nhập bằng nhiều tài khoản (thẩm phán, thư ký, lãnh đạo…) và chạy đúng thứ tự nghiệp vụ. Mã vụ án và số bản án tạo ra được ghi vào file Excel ở thư mục `output/`.
 
@@ -109,7 +109,7 @@ Mỗi form có ba lệnh, ví dụ với 6A:
 | `npm run form:6A:headed` | Mở trình duyệt để xem từng thao tác. |
 | `npm run form:6A:ui` | Mở **Playwright UI**: chọn chạy từng bước / từng đơn, xem lại trace khi lỗi. Dùng để kiểm tra và gỡ lỗi. |
 
-Danh sách đầy đủ nằm trong `package.json`, mục `scripts`. Các form đang có: `1A1, 1B, 1D1, 2A, 2C, 2D, 3A, 5A, 5B, 5C, 5D, 6A, 6B, 6C, 6D, 10A, 10C, 10E, 10G, 10I` (cùng 1A, 1C, 1D kiểu cũ một tài khoản).
+Danh sách đầy đủ nằm trong `package.json`, mục `scripts`. Các form đang có: `1A1, 1B, 1D1, 2A, 2C, 2D, 3A, 4A, 5A, 5B, 5C, 5D, 6A, 6B, 6C, 6D, 10A, 10C, 10E, 10G, 10I` (cùng 1A, 1C, 1D kiểu cũ một tài khoản).
 
 ### 3.2. Trên Playwright UI
 
@@ -166,7 +166,7 @@ Form có **file đầu vào** (1D1, 2C, 2D, 5B, 5C, 5D, 6B, 6C, 6D):
 
 | Loại | Form | Đầu vào |
 |---|---|---|
-| Tạo mới từ đầu | 1A1, 2A, 3A, 5A, 6A, 10A/C/E/G/I | Sheet **Cấu hình** (tòa án, số đơn…). Dữ liệu đương sự sinh ngẫu nhiên. |
+| Tạo mới từ đầu | 1A1, 2A, 3A, 4A, 5A, 6A, 10A/C/E/G/I | Sheet **Cấu hình** (tòa án, số đơn…). Dữ liệu đương sự sinh ngẫu nhiên. |
 | Phúc thẩm từ vụ sơ thẩm | 1B, 2B, 5B, 6B | Sheet **Vụ án**: *Mã vụ án, Tòa án sơ thẩm, Tòa án phúc thẩm, Link vụ án, Luồng*. |
 | Giám đốc thẩm / tái thẩm từ bản án | 1D1, 2C, 2D, 5C, 5D, 6C, 6D | Sheet **Vụ án**: *Số bản án, Ngày bản án, Tòa ra quyết định, Cấp xét xử, Người kháng nghị*. |
 

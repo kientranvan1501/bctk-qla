@@ -60,17 +60,32 @@ export async function dungSo(m: ManHinh, bm: Locator, nhan: string): Promise<str
   return ip.inputValue();
 }
 
-/** "Lưu" → "Lưu quyết định thành công" → "Ký logic" → "Ký logic thành công" → "Đóng" */
-export async function luuKyDong(m: ManHinh, bm: Locator) {
+/**
+ * Như `dungSo` nhưng chỉ khi ô số còn mở. Giao diện 11/11/2026: một số biểu mẫu (29-DS, thông báo thụ lý…) khóa ô số
+ * ("Chưa được cấp số"), bỏ nút "Dùng số" — số cấp khi ký → trả '' để bước đọc số sau khi ký.
+ */
+export async function dungSoNeuMo(m: ManHinh, bm: Locator, nhan: string): Promise<string> {
+  const ip = m.oTheoNhan(nhan, bm).locator('input').first();
+  if (!(await ip.isEnabled())) return ip.inputValue();
+  return dungSo(m, bm, nhan);
+}
+
+/**
+ * "Lưu" → "Lưu quyết định thành công" → "Ký logic" → "Ký logic thành công" → "Đóng".
+ * Có `oSo` (nhãn ô số) thì đọc giá trị ô đó sau khi ký, trước khi đóng (số cấp khi ký — xem `dungSoNeuMo`).
+ */
+export async function luuKyDong(m: ManHinh, bm: Locator, oSo?: string): Promise<string> {
   await m.nut(bm, 'Lưu').click();
   await m.choThongBao(/Lưu quyết định thành công/);
   const nutKy = m.nut(bm, /Ký logic/);
   await nutKy.waitFor({ timeout: 30_000 });
   await nutKy.click();
   await m.choThongBao(/Ký logic thành công/);
+  const so = oSo ? await m.oTheoNhan(oSo, bm).locator('input').first().inputValue().catch(() => '') : '';
   await m.nut(bm, 'Đóng').click();
   await bm.waitFor({ state: 'hidden', timeout: 15_000 }).catch(() => undefined);
   await m.choTaiXong(1000);
+  return so;
 }
 
 /**
@@ -117,13 +132,16 @@ export async function phanCongVuAn(m: ManHinh, menu: string, vaiTro: string, soN
   await bm.waitFor({ timeout: 30_000 });
   await m.choTaiXong();
 
-  await m.ngay(bm, 'Ngày quyết định', ngay(0));
+  // Ô ngày / ô số có thể bị khóa (giao diện 11/11/2026: hệ thống tự lấy ngày, cấp số khi ký) → chỉ điền khi mở
+  if (await m.oTheoNhan('Ngày quyết định', bm).locator('.ant-picker input').first().isEnabled()) {
+    await m.ngay(bm, 'Ngày quyết định', ngay(0));
+  }
   if (nguoiKy) await chonNguoiKy(m, bm, nguoiKy);
   const nguoi: string[] = [];
   for (let i = 0; i < soNguoi; i++) nguoi.push(await themNguoiPhanCong(m, bm, vaiTro));
-  const soQD = await dungSo(m, bm, 'Số quyết định');
-  await luuKyDong(m, bm);
-  return { nguoi, soQD };
+  const soTruoc = await dungSoNeuMo(m, bm, 'Số quyết định');
+  const soSauKy = await luuKyDong(m, bm, 'Số quyết định');
+  return { nguoi, soQD: soTruoc || soSauKy };
 }
 
 /** Mở (nếu đang đóng) mục thu gọn có tiêu đề khớp `tieuDe` — dùng khi tiêu đề đổi theo trạng thái */
