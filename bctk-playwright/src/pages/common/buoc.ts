@@ -220,6 +220,19 @@ export async function chayBuoc<V extends VuAnLuong, T extends TrangThaiChung>(
     await ghiKetQua(luong, vuAn, moi);
     await test.info().attach('trang-thai.json', { body: JSON.stringify(moi, null, 2), contentType: 'application/json' });
   } catch (e) {
+    // Dò giao diện khi viết bước mới: BCTK_DUMP_DIR=<thư mục> → ghi chữ đang hiện (trang + popup) và ảnh chụp lúc lỗi
+    if (process.env.BCTK_DUMP_DIR) {
+      for (const p of cacPhien.values()) {
+        const ten = `${process.env.BCTK_DUMP_DIR}/buoc${String(buoc.so).padStart(2, '0')}-${p.taiKhoan}`;
+        const chu = await p.page
+          .evaluate(() =>
+            [document.body.innerText, ...Array.from(document.querySelectorAll('.ant-modal-wrap, .ant-drawer-open, .ant-dropdown:not(.ant-dropdown-hidden), .ant-select-dropdown:not(.ant-select-dropdown-hidden)')).map(x => '\n===== POPUP =====\n' + (x as HTMLElement).innerText)].join('\n'),
+          )
+          .catch(() => '');
+        await import('fs').then(fs => fs.writeFileSync(`${ten}.txt`, `${p.page.url()}\n${chu}`)).catch(() => undefined);
+        await p.page.screenshot({ path: `${ten}.png`, fullPage: true }).catch(() => undefined);
+      }
+    }
     await ghiKetQua(luong, vuAn, tt, `lỗi ở bước ${buoc.so}`);
     throw e;
   } finally {

@@ -1,7 +1,7 @@
 import { Buoc } from '../../../common/buoc';
 import { DonNguon, TrangThai6A } from '../cau-hinh-6A';
 import { ngay } from '../../../../utils/fake-data';
-import { chonMenu, dungSo, kyTiepNeuChuaKy, luuKyDong, moChiTietDon, popup, themNguoiPhanCong } from './chung';
+import { chonMenu, chonNguoiKy, dungSo, kyTiepNeuChuaKy, luuKyDong, moChiTietDon, popup, themNguoiPhanCong } from './chung';
 
 /**
  * BƯỚC 02 · Phân công Thẩm phán giải quyết đơn (hướng dẫn B7–B8)
@@ -16,7 +16,8 @@ export const buoc02: Buoc<DonNguon, TrangThai6A> = {
   ten: 'Phân công Thẩm phán giải quyết đơn, dùng số, ký logic',
   huongDan: 'B7–B8',
   chay: async ({ vuAn, moPhien, tkToa, can }) => {
-    const m = await moChiTietDon(await moPhien(tkToa(vuAn.toaAn)), can('urlDon', 1));
+    const tk = tkToa(vuAn.toaAn);
+    const m = await moChiTietDon(await moPhien(tk), can('urlDon', 1));
     await m.moTab('phan-cong');
     const main = m.page.locator('main');
 
@@ -25,8 +26,23 @@ export const buoc02: Buoc<DonNguon, TrangThai6A> = {
     await bang.first().or(main.locator('.ant-table-placeholder').first()).first().waitFor({ timeout: 30_000 });
     const dongQD = bang.filter({ hasText: /Quyết định phân công thẩm phán (giải quyết|xem xét) đơn/i }).first();
     if (await dongQD.count()) {
-      // Lượt trước lưu được mà chưa ký (không thấy thông báo lưu → bước báo lỗi giữa chừng) → ký nốt
-      await kyTiepNeuChuaKy(m, dongQD, 'Quyết định phân công Thẩm phán');
+      if (/Đang tạo/.test(await dongQD.innerText())) {
+        // Bản nháp lượt trước (STG 24/11: người ký mặc định là Chánh án khác → chỉ có "Trình ký", không ký được)
+        // → mở lại, đổi người ký = chủ tài khoản, đủ Thẩm phán xử lý đơn → Lưu → Lấy số → Ký logic
+        await dongQD.locator('button:has(.anticon-eye)').first().click();
+        const bm = popup(m, 'Quyết định phân công Thẩm phán');
+        await bm.waitFor({ timeout: 30_000 });
+        await m.choTaiXong(1500);
+        if (tk.ten) await chonNguoiKy(m, bm, tk.ten);
+        if (!(await bm.locator('tbody tr').filter({ hasText: 'Thẩm phán xử lý đơn' }).count())) await themNguoiPhanCong(m, bm, 'Thẩm phán xử lý đơn');
+        await luuKyDong(m, bm);
+        await m.page.reload();
+        await m.choTaiXong(3000);
+        await m.moTab('phan-cong');
+      } else {
+        // Lượt trước lưu được mà chưa ký (không thấy thông báo lưu → bước báo lỗi giữa chừng) → ký nốt
+        await kyTiepNeuChuaKy(m, dongQD, 'Quyết định phân công Thẩm phán');
+      }
       const dongTP = (await bang.filter({ hasText: 'Thẩm phán xử lý đơn' }).first().innerText().catch(() => '')).replace(/\s+/g, ' ');
       return {
         soQDPhanCongDon: (await dongQD.innerText()).match(/\S+\/QĐ-\S+/)?.[0] ?? '',
@@ -42,6 +58,8 @@ export const buoc02: Buoc<DonNguon, TrangThai6A> = {
     const soQDPhanCongDon = await dungSo(m, bm, 'Số quyết định');
     await m.ngay(bm, 'Ngày quyết định', ngay(0));
     const thamPhanXuLyDon = await themNguoiPhanCong(m, bm, 'Thẩm phán xử lý đơn');
+    // STG 24/11: người ký mặc định là Chánh án khác → chỉ "Trình ký"; đổi thành chủ tài khoản để "Ký logic" được
+    if (tk.ten) await chonNguoiKy(m, bm, tk.ten);
     await luuKyDong(m, bm);
     return { soQDPhanCongDon, thamPhanXuLyDon };
   },

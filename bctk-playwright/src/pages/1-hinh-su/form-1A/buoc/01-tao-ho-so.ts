@@ -9,6 +9,9 @@ import { batUrl, ngauNhien, soNgauNhien } from './chung';
  * hủy hoại tài sản, tàng trữ / mua bán trái phép chất ma túy, vi phạm quy định giao thông, đánh bạc */
 const DIEU_CA_NHAN = [134, 171, 173, 174, 175, 178, 249, 251, 260, 321];
 
+/** BCTK_DIEU_1A=150 → chọn đúng tội danh điều đó (vd. 150 = Mua bán người) thay vì ngẫu nhiên */
+const dieuCoDinh = () => (process.env.BCTK_DIEU_1A ?? '').trim();
+
 /**
  * BƯỚC 01 · Tạo mới hồ sơ tiếp nhận (hướng dẫn bước 1)
  *
@@ -41,7 +44,7 @@ export const buoc01: Buoc<VuNguon, TrangThai1A> = {
     // Tội danh: ProSelect có tìm kiếm, mục dạng "Điều 192 - Sản xuất, buôn bán hàng giả" → gõ "Điều N" rồi chọn.
     // N lấy ngẫu nhiên trong các điều cá nhân hay phạm; không có thì chọn mục đang hiện.
     const oToiDanh = m.oTheoNhan('Tội danh bị truy tố', main);
-    const dieu = ngauNhien(DIEU_CA_NHAN);
+    const dieu = dieuCoDinh() || ngauNhien(DIEU_CA_NHAN);
     await oToiDanh.locator('.ant-select-selector').click();
     await oToiDanh.locator('input').first().fill(`Điều ${dieu}`);
     await m.page.waitForTimeout(1500);
@@ -54,6 +57,7 @@ export const buoc01: Buoc<VuNguon, TrangThai1A> = {
       toiDanh = (await mucDieu.innerText()).replace(/\s+/g, ' ').trim();
       await mucDieu.click();
     } else {
+      if (dieuCoDinh()) throw new Error(`BCTK_DIEU_1A=${dieuCoDinh()}: không thấy tội danh "Điều ${dieu} - …" trong danh sách`);
       await oToiDanh.locator('input').first().fill('');
       await oToiDanh.locator('.ant-select-selector').click();
       toiDanh = await m.chonTrong(oToiDanh);

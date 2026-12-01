@@ -21,7 +21,7 @@ export const buoc12: Buoc<DonNguon, TrangThai6A> = {
     await m.moTab('xet-xu');
     if (await daCoBieuMau(m, /Biên bản phiên tòa sơ thẩm/)) return;
 
-    const bm = await moBieuMau(m, O_BIEU_MAU.xetXu, '20', 'Thêm mới văn bản');
+    const bm = await moBieuMau(m, O_BIEU_MAU.xetXu, '20', 'Thêm mới văn bản', { tuKhoa: 'Biên bản phiên tòa', ten: /Biên bản phiên tòa sơ thẩm/ });
     await m.nhap(bm, 'Ý kiến của Viện kiểm sát', 'Kiểm sát viên phát biểu: Thẩm phán, Hội đồng xét xử và người tham gia tố tụng đã chấp hành đúng quy định của Luật Tố tụng hành chính.');
     await gio(m, bm, /Vào hồi.*kết thúc phiên tòa/, `1${Math.floor(Math.random() * 6)}:30`);
     await m.ngay(bm, 'Ngày kết thúc phiên tòa', ngay(0));

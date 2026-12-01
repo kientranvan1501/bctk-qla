@@ -49,7 +49,8 @@ export const buoc03: Buoc<VuNguon, TrangThai1A> = {
     if ((await m.docGiaTri('Đối tượng phạm tội', d)) !== 'Cá nhân') await m.chon(d, 'Đối tượng phạm tội', 'Cá nhân');
     await m.oTheoNhan('Tên bị can', d).waitFor({ timeout: 15_000 });
     await m.radio(d, 'Bị can đầu vụ', 'Không');
-    await m.radio(d, 'Trẻ vị thành niên', 'Không');
+    // STG 27/11 đổi nhãn "Trẻ vị thành niên" → "Người chưa thành niên"
+    await m.radio(d, /^\s*(Trẻ vị thành niên|Người chưa thành niên)/, 'Không');
     await m.radio(d, 'Trạng thái công dân', 'Còn sống');
     const tenDauVu = tt.tenBiCanHoSo;
     let tenMoi = hoTen();

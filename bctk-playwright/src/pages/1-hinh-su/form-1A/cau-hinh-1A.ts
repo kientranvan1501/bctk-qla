@@ -40,6 +40,15 @@ export interface NguoiBaoChua {
   biCan: string;
 }
 
+/** Bị hại dưới 18 tuổi đã thêm ở bước 04 (BCTK_BI_HAI_DUOI_18_1A=1) */
+export interface BiHai {
+  ten: string;
+  ngaySinh: string;
+  /** Mục "Độ tuổi bị tác động (theo BCTK-1G)" đã chọn */
+  doTuoi: string;
+  gioiTinh: string;
+}
+
 /**
  * Một "ô" vụ án trong lần chạy: Vụ 01, Vụ 02…
  * Ô chạy hết các bước thì lần sau tự tạo vụ mới; ô đang dở thì lần sau chạy tiếp từ chỗ dừng.
@@ -65,6 +74,8 @@ export interface TrangThai1A extends TrangThaiChung {
   dsBiCan?: BiCan[];
   /** Người bào chữa bước 04 đã thêm */
   dsBaoChua?: NguoiBaoChua[];
+  /** Bị hại dưới 18 tuổi (bước 04, khi BCTK_BI_HAI_DUOI_18_1A=1) */
+  biHai?: BiHai;
   soThuLy?: string;
   ngayThuLy?: string;
   /** Viện kiểm sát đã chọn khi thụ lý (bước 05) — theo tòa của tài khoản */

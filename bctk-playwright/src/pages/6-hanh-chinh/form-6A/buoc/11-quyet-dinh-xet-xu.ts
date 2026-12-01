@@ -22,9 +22,13 @@ export const buoc11: Buoc<DonNguon, TrangThai6A> = {
     const tk = tkToa(vuAn.toaAn);
     const m = await moVuAn(await moPhien(tk), can('urlVuAn', 7));
     await m.moTab('chuan-bi-xet-xu');
-    if (await daCoBieuMau(m, /16-HC/)) return { soQDXetXu: tt.soQDXetXu, ngayXetXu: tt.ngayXetXu ?? ngayLamViec() };
+    if (await daCoBieuMau(m, /16-HC|Quyết định đưa vụ án ra xét xử sơ thẩm(?! theo thủ tục rút gọn)/)) return { soQDXetXu: tt.soQDXetXu, ngayXetXu: tt.ngayXetXu ?? ngayLamViec() };
 
-    const bm = await moBieuMau(m, O_BIEU_MAU.chuanBi, '16', 'Thêm biểu mẫu');
+    // STG 24/11: tên mẫu bỏ mã "(16-HC)"; có thêm mẫu "… theo thủ tục rút gọn" → loại ra
+    const bm = await moBieuMau(m, O_BIEU_MAU.chuanBi, '16', 'Thêm biểu mẫu', {
+      tuKhoa: 'đưa vụ án ra xét xử sơ thẩm',
+      ten: /^\s*Quyết định đưa vụ án ra xét xử sơ thẩm\s*(\(.*\))?\s*$/,
+    });
     await m.ngay(bm, 'Ngày quyết định', ngay(0));
     const soQDXetXu = await dungSo(m, bm, 'Số quyết định');
     if (tk.ten) await chonNguoiKy(m, bm, tk.ten);

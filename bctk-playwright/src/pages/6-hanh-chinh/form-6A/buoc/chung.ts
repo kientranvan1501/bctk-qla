@@ -79,7 +79,18 @@ export async function luuKyDong(m: ManHinh, bm: Locator) {
   await m.nut(bm, 'Lưu').click();
   await m.choThongBao(/Lưu quyết định thành công/, 15_000).catch(() => undefined);
   const nutKy = m.nut(bm, /Ký logic/);
-  await nutKy.waitFor({ timeout: 30_000 });
+  // STG 24/11: Số/Ngày quyết định bị khóa đến khi bấm "Lấy số" (nút mới, cạnh "Trình ký") → chưa thấy "Ký logic" thì lấy số trước
+  if (!(await nutKy.waitFor({ timeout: 5_000 }).then(() => true).catch(() => false))) {
+    const laySo = m.nut(bm, /^\s*Lấy số\s*$/);
+    if (await laySo.isVisible().catch(() => false)) {
+      await laySo.click();
+      await m.dongYTatCaXacNhan();
+      await m.choTaiXong(1500);
+    }
+  }
+  await nutKy.waitFor({ timeout: 30_000 }).catch(async () => {
+    throw new Error(`Không thấy nút "Ký logic" (các nút đang có: ${(await bm.locator('button:visible').allInnerTexts()).map(s => s.trim()).filter(Boolean).join(', ')}) — Người ký phải là chủ tài khoản`);
+  });
   await nutKy.click();
   await m.choThongBao(/Ký logic thành công/);
   await m.nut(bm, 'Đóng').click();
@@ -192,7 +203,14 @@ export const O_BIEU_MAU = {
  * Ô chọn biểu mẫu `oBieuMau` → gõ mã `ma` (vd. "16") → chọn mục có "(<ma>-" (gõ "16" còn ra cả "(161-HC)") → bấm `nut`.
  * @returns drawer của biểu mẫu (tiêu đề = tên mục đã chọn)
  */
-export async function moBieuMau(m: ManHinh, oBieuMau: (m: ManHinh) => Locator, ma: string, nut: string): Promise<Locator> {
+export async function moBieuMau(
+  m: ManHinh,
+  oBieuMau: (m: ManHinh) => Locator,
+  ma: string,
+  nut: string,
+  /** STG 24/11: nhiều mẫu bỏ mã trong tên (vd. "Quyết định đưa vụ án ra xét xử sơ thẩm") → không thấy mã thì gõ `tuKhoa`, chọn mục khớp `ten` */
+  theoTen?: { tuKhoa: string; ten: RegExp },
+): Promise<Locator> {
   const main = m.page.locator('main');
   const o = oBieuMau(m);
   await o.waitFor({ timeout: 30_000 });
@@ -204,8 +222,14 @@ export async function moBieuMau(m: ManHinh, oBieuMau: (m: ManHinh) => Locator, m
   if (!(await dd.waitFor({ timeout: 2_000 }).then(() => true).catch(() => false))) await o.locator('.ant-select-selector').click();
   // Ô có tìm kiếm (tab "Chuẩn bị xét xử") → gõ mã để lọc; ô không tìm kiếm thì bỏ qua
   await o.locator('input').first().fill(ma, { timeout: 2_000 }).catch(() => undefined);
-  const muc = dd.locator('.ant-select-item-option').filter({ hasText: new RegExp(`\\(${ma}-`) }).first();
-  await muc.waitFor({ timeout: 15_000 });
+  let muc = dd.locator('.ant-select-item-option').filter({ hasText: new RegExp(`\\(${ma}-`) }).first();
+  const thayMa = await muc.waitFor({ timeout: theoTen ? 5_000 : 15_000 }).then(() => true).catch(() => false);
+  if (!thayMa) {
+    if (!theoTen) throw new Error(`Ô biểu mẫu không có mục mã (${ma}-…)`);
+    await o.locator('input').first().fill(theoTen.tuKhoa, { timeout: 2_000 }).catch(() => undefined);
+    muc = dd.locator('.ant-select-item-option').filter({ hasText: theoTen.ten }).first();
+    await muc.waitFor({ timeout: 15_000 });
+  }
   const ten = (await muc.innerText()).replace(/\s+/g, ' ').trim();
   await muc.click();
   await m.page.waitForTimeout(500);

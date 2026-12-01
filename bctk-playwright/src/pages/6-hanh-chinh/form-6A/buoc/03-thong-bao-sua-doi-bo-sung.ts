@@ -31,8 +31,9 @@ export const buoc03: Buoc<DonNguon, TrangThai6A> = {
       return;
     }
 
-    await chonMenu(m, muc, 'Thêm thông báo', 'yêu cầu sửa đổi, bổ sung đơn khởi kiện hành chính');
-    const bm = popup(m, 'Thông báo yêu cầu sửa đổi, bổ sung đơn khởi kiện hành chính');
+    // Tên mục STG 24/11: "Thông báo yêu cầu sửa đổi, bổ sung đơn khởi kiện (hành chính)" (trước: "… đơn khởi kiện hành chính")
+    await chonMenu(m, muc, 'Thêm thông báo', /yêu cầu sửa đổi, bổ sung đơn khởi kiện/);
+    const bm = popup(m, 'yêu cầu sửa đổi, bổ sung đơn khởi kiện');
     await bm.waitFor({ timeout: 30_000 });
     await m.choTaiXong();
 
@@ -42,7 +43,10 @@ export const buoc03: Buoc<DonNguon, TrangThai6A> = {
       .map(mau => cacLyDo.find(s => mau.test(s)))
       .find(Boolean);
     await m.chon(bm, 'Lý do xử lý', lyDo);
-    await m.ngay(bm, 'Hạn sửa đổi, bổ sung', ngay(0));
+    // STG 24/11: ô ngày "Hạn sửa đổi, bổ sung" đổi thành ô số "Thời hạn sửa đổi, bổ sung (ngày)" (bắt buộc) → 10 ngày (Luật TTHC: không quá 10 ngày)
+    const oThoiHan = m.oTheoNhan(/^\s*Thời hạn sửa đổi, bổ sung/, bm).locator('input').first();
+    if (await oThoiHan.isVisible().catch(() => false)) await oThoiHan.fill('10');
+    else await m.ngay(bm, 'Hạn sửa đổi, bổ sung', ngay(0));
     const soTB26 = await dungSo(m, bm, 'Số thông báo');
     await luuKyDong(m, bm);
     return { soTB26 };

@@ -21,7 +21,7 @@ export const buoc13: Buoc<DonNguon, TrangThai6A> = {
     await m.moTab('xet-xu');
     if (await daCoBieuMau(m, /Biên bản nghị án/)) return;
 
-    const bm = await moBieuMau(m, O_BIEU_MAU.xetXu, '21', 'Thêm mới văn bản');
+    const bm = await moBieuMau(m, O_BIEU_MAU.xetXu, '21', 'Thêm mới văn bản', { tuKhoa: 'Biên bản nghị án', ten: /Biên bản nghị án/ });
     await gio(m, bm, /Vào hồi.*bắt đầu nghị án/, '16:00');
     await m.ngay(bm, 'Ngày bắt đầu nghị án', ngay(0));
     await m.nhap(bm, 'Căn cứ nghị án', 'Căn cứ tài liệu, chứng cứ đã được xem xét tại phiên tòa, kết quả tranh tụng tại phiên tòa và quy định của Luật Tố tụng hành chính');

@@ -43,6 +43,10 @@ export interface TrangThai6A extends TrangThaiChung {
   nguoiBiKien?: string;
   /** Nhánh "Cấp cơ quan" của người bị kiện: Cấp trung ương / Cấp tỉnh / Cấp xã/đặc khu */
   capCoQuanBiKien?: string;
+  /** Chức vụ người có thẩm quyền của cơ quan bị kiện: người đứng đầu theo cấp (Bộ trưởng và tương đương / Chủ tịch UBND cấp tỉnh / cấp xã) hoặc Đối tượng khác */
+  chucVuThamQuyen?: string;
+  /** Thành phần tích ở người bị kiện: "Cơ quan nhà nước" (mặc định) hoặc "Người có thẩm quyền" (BCTK_BI_KIEN_6A=nguoi-co-tham-quyen) */
+  thanhPhanBiKien?: string;
   /** Lý do không tiến hành đối thoại (đơn hành chính) */
   lyDoKhongHoaGiai?: string;
   thamPhanXuLyDon?: string;

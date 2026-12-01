@@ -1,4 +1,4 @@
-import { Locator, Page, expect } from '@playwright/test';
+import { Locator, Page, expect, test } from '@playwright/test';
 
 /** Một trường trên form, khai báo trong file data JSON */
 export interface TruongForm {
@@ -260,22 +260,33 @@ export abstract class BasePage {
     return khung.locator('.ant-form-item').filter({ has: this.page.locator('.ant-form-item-label', { hasText: mau }) }).first();
   }
 
-  private async moDropdown(item: Locator) {
+  private async moDropdown(item: Locator, lanThu = 1): Promise<{ dd: Locator; input: Locator }> {
     const input = item.locator('input.ant-select-selection-search-input, input[aria-controls]').first();
     await item.locator('.ant-select-selector').first().click();
     const listId = await input.getAttribute('aria-controls');
     // Chỉ lấy dropdown THẬT SỰ hiện: 2 ô trùng id (10I tab Yêu cầu: "Người / Cơ quan bị kiện" và "Người bị kiện" cùng id idNguoiBiKien)
     // → dropdown cũ của ô trước còn trong DOM, không có class -hidden mà không hiện; .last() khớp nhầm nó (10I Đơn 01, 30/10)
-    const dangMo = this.page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)').filter({ visible: true });
+    // Bỏ cả dropdown đang trong hiệu ứng ĐÓNG (ant-slide-up-leave): vẫn "visible" nhưng sắp ẩn, đọc chữ ra rỗng
+    // (6A 24/11: form vẽ lại ngay sau khi mở → dropdown "Lý do không tiến hành đối thoại", "Tỉnh" vừa mở đã đóng)
+    const dangMo = this.page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden):not(.ant-slide-up-leave)').filter({ visible: true });
     // Form cũ (vd. "Thêm lịch xét xử" mở lần trước) còn nằm ẩn trong DOM với cùng id danh sách → chỉ lấy dropdown đang mở
     // (Đơn 04 bước 10: dropdown "Tính chất phiên tòa" đã mở mà vẫn chờ hết giờ vì khớp nhầm bản ẩn)
     let dd = listId ? dangMo.filter({ has: this.page.locator(`[id="${listId}"]`) }).last() : dangMo.last();
-    if (!(await dd.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false))) {
-      dd = dangMo.last();
-      await dd.waitFor({ state: 'visible', timeout: 7_000 });
-    }
-    await dd.locator('.ant-select-item-option').first().waitFor({ timeout: 15_000 });
-    return { dd, input };
+    const moDuoc = async () => {
+      if (!(await dd.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false))) {
+        dd = dangMo.last();
+        if (!(await dd.waitFor({ state: 'visible', timeout: 7_000 }).then(() => true).catch(() => false))) return false;
+      }
+      await dd.locator('.ant-select-item-option').first().waitFor({ timeout: 15_000 });
+      // Chờ một nhịp rồi kiểm lại: dropdown vừa mở đã bị đóng do form vẽ lại thì mở lại
+      await this.page.waitForTimeout(300);
+      return dd.isVisible();
+    };
+    if (await moDuoc()) return { dd, input };
+    if (lanThu >= 3) throw new Error(`Không mở được ô chọn sau ${lanThu} lần bấm`);
+    // Không bấm Escape: trong drawer, Escape đóng cả drawer
+    await this.page.waitForTimeout(800);
+    return this.moDropdown(item, lanThu + 1);
   }
 
   /**
@@ -367,6 +378,13 @@ export abstract class BasePage {
   /** Ô ngày dd/mm/yyyy: gõ rồi Enter */
   async ngay(khung: Khung, nhan: Nhan, ddmmyyyy: string) {
     const o = this.oTheoNhan(nhan, khung).locator('.ant-picker input').first();
+    await o.waitFor({ timeout: 30_000 });
+    // Ô ngày bị khóa (STG 24/11: "Ngày quyết định" của QĐ phân công Thẩm phán 6A — hệ thống tự đặt) → không gõ được, bỏ qua
+    if (await o.isDisabled()) {
+      const giaTri = await o.inputValue().catch(() => '');
+      test.info().annotations.push({ type: 'Ô ngày bị khóa', description: `${String(nhan)} — giữ nguyên "${giaTri}"` });
+      return giaTri;
+    }
     await o.click();
     await o.fill(ddmmyyyy);
     await o.press('Enter');

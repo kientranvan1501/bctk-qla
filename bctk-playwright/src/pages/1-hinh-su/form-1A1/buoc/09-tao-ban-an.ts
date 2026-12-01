@@ -6,6 +6,22 @@ import { hoTen } from '../../../../utils/fake-data';
 import { TaiKhoan, vksCuaToa } from '../../../../utils/tai-khoan';
 import { dungSoNeuCo, moVuAn, ngauNhien, soSauKhiLuu } from './chung';
 
+/** BCTK_DUNG_TRUOC_KY_1A1=1 → bước 09 làm đến khi bản án có số, hiện nút "Ký logic" thì dừng, không ký */
+const dungTruocKy = () => process.env.BCTK_DUNG_TRUOC_KY_1A1 === '1';
+
+/**
+ * STG 27/11: bản án có thêm "Không có kiến nghị / Có kiến nghị" (kiến nghị cơ quan, tổ chức hữu quan — khoản 1 Điều 6 BLTTHS).
+ * Chưa chọn thì bấm Lưu hiện hộp "Chưa chọn Có / Không kiến nghị … Vẫn lưu?" → chọn "Không có kiến nghị" trước khi Lưu.
+ */
+async function chonKhongKienNghi(d: Locator) {
+  const o = d.locator('.ant-radio-wrapper').filter({ hasText: /^\s*Không có kiến nghị\s*$/ }).first();
+  if (!(await o.count())) return;
+  if (!(await o.locator('input').isChecked())) {
+    await o.scrollIntoViewIfNeeded();
+    await o.click();
+  }
+}
+
 const NHAN_THAN = ['Nhân thân tốt', 'Chưa có tiền án, tiền sự', 'Có nhân thân tốt, chấp hành tốt chính sách pháp luật tại địa phương'];
 
 /**
@@ -138,6 +154,7 @@ async function dienBanAnMoi(m: ManHinh, toiDanh: string, vks: string) {
   const noiNhan = d.getByPlaceholder('Nơi nhận 1');
   if (!(await noiNhan.inputValue())) await noiNhan.fill(vks);
 
+  await chonKhongKienNghi(d);
   await m.nut(d, 'Lưu').click();
   await m.choThongBao(/Đã lưu bản án/);
 }
@@ -162,6 +179,7 @@ async function soNgayVaKy(m: ManHinh, d: Locator, tk: TaiKhoan, ngayXetXu: strin
       await dungSoNeuCo(m, d, oSo, 'Số bản án');
       if ((await oNgay.inputValue()) !== ngayXetXu) await m.ngay(d, 'Ngày bản án', ngayXetXu);
     }
+    await chonKhongKienNghi(d);
     await m.nut(d, 'Lưu').click();
     await m.choThongBao(/Đã lưu bản án/);
     await m.choTaiXong(1500);
@@ -174,6 +192,8 @@ async function soNgayVaKy(m: ManHinh, d: Locator, tk: TaiKhoan, ngayXetXu: strin
   }
   await expect(nutKy, 'Lưu xong vẫn chưa có nút "Ký logic" (người ký phải là chủ tài khoản, đã có số bản án)').toBeVisible({ timeout: 10_000 });
   const soBanAn = await soSauKhiLuu(oSo);
+  // BCTK_DUNG_TRUOC_KY_1A1=1 → dừng ở đây: bản án đã lưu, đã có số, CHƯA ký logic (để người dùng tự ký)
+  if (dungTruocKy()) return soBanAn;
 
   await nutKy.click();
   const xacNhan = m.popup('Xác nhận ký logic');
@@ -235,7 +255,12 @@ export const buoc09: Buoc<VuNguon, TrangThai1A1> = {
       const duThao = m.popup(/Bản án \(dự thảo/);
       await duThao.waitFor({ timeout: 30_000 });
       await m.choTaiXong(1500);
-      await soNgayVaKy(m, duThao, tk, ngayXetXu);
+      const soDuThao = await soNgayVaKy(m, duThao, tk, ngayXetXu);
+      if (dungTruocKy()) {
+        const ngayDuThao = await duThao.locator('#ngayBanAn').inputValue().catch(() => '');
+        test.info().annotations.push({ type: 'Dừng trước ký logic', description: `${tt.maVuAnHeThong} · bản án số ${soDuThao} đã lưu, CHƯA ký logic` });
+        return { soBanAn: soDuThao, ngayBanAn: ngayDuThao };
+      }
       await expect(dongBanAn, 'Không thấy bản án sơ thẩm "Đã ký logic" trong mục Kết quả xét xử').toContainText('Đã ký', { timeout: 30_000 });
     }
     const soBanAn = await m.docCot(dongBanAn, 'Số bản án');

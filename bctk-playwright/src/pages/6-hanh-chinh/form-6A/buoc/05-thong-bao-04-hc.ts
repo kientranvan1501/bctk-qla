@@ -27,8 +27,9 @@ export const buoc05: Buoc<DonNguon, TrangThai6A> = {
       return { soTB29: (await dong.locator('td').nth(2).innerText()).trim() };
     }
 
-    await chonMenu(m, muc, 'Thêm thông báo', '04-HC');
-    const bm = popup(m, '(04-HC)');
+    // Mã mẫu STG 24/11: "Thông báo nộp tiền tạm ứng án phí (31B-HC.NQ02-2017)" (trước: "…(04-HC)") → khớp theo tên
+    await chonMenu(m, muc, 'Thêm thông báo', /nộp tiền tạm ứng án phí/i);
+    const bm = popup(m, /nộp tiền tạm ứng án phí/i);
     await bm.waitFor({ timeout: 30_000 });
     await m.choTaiXong();
 

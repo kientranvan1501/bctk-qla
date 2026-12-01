@@ -12,9 +12,39 @@ const soNgauNhien = (doDai: number) => Array.from({ length: doDai }, () => Math.
 const ngaySinh = () =>
   `${String(1 + Math.floor(Math.random() * 28)).padStart(2, '0')}/${String(1 + Math.floor(Math.random() * 12)).padStart(2, '0')}/${1960 + Math.floor(Math.random() * 47)}`;
 
-/** 3 nhánh "Cấp cơ quan" của người bị kiện — ô Đơn 01, 02, 03… lần lượt dùng nhánh 1, 2, 3, 1… */
+/** 3 nhánh "Cấp cơ quan" của người bị kiện */
 const CAP_CO_QUAN = ['Cấp trung ương', 'Cấp tỉnh', 'Cấp xã/đặc khu'] as const;
 type CapCoQuan = (typeof CAP_CO_QUAN)[number];
+/** 2 lựa chọn ô "Chức vụ của người có thẩm quyền" — danh sách đổi theo cấp cơ quan */
+const CHUC_VU_THEO_CAP: Record<CapCoQuan, readonly [string, string]> = {
+  'Cấp trung ương': ['Bộ trưởng và tương đương', 'Đối tượng khác'],
+  // Màn hình ghi tắt "UBND" (STG 24/11: "Chủ tịch UBND cấp tỉnh") — khớp cả hai cách viết, xem mauChucVu
+  'Cấp tỉnh': ['Chủ tịch UBND cấp tỉnh', 'Đối tượng khác'],
+  'Cấp xã/đặc khu': ['Chủ tịch UBND cấp xã', 'Đối tượng khác'],
+};
+/** Mẫu khớp mục chức vụ: "UBND" ↔ "Ủy ban nhân dân" */
+const mauChucVu = (chucVu: string) =>
+  new RegExp(`^\\s*${chucVu.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/UBND|Ủy ban nhân dân/, '(UBND|Ủy ban nhân dân)')}`);
+
+/**
+ * Tổ hợp người bị kiện theo số ô đơn (3 cấp × 2 chức vụ = 6 tổ hợp, lặp lại từ Đơn 07):
+ *   Đơn 01–03: Trung ương / Tỉnh / Xã + người đứng đầu (Bộ trưởng và tương đương / Chủ tịch UBND cấp tỉnh / Chủ tịch UBND cấp xã)
+ *   Đơn 04–06: Trung ương / Tỉnh / Xã + "Đối tượng khác"
+ */
+const toHopBiKien = (soDon: number): { cap: CapCoQuan; chucVu: string } => {
+  const i = Math.max(0, soDon - 1) % (CAP_CO_QUAN.length * 2);
+  const cap = CAP_CO_QUAN[i % CAP_CO_QUAN.length];
+  return { cap, chucVu: CHUC_VU_THEO_CAP[cap][Math.floor(i / CAP_CO_QUAN.length)] };
+};
+
+/**
+ * Thành phần tích ở người bị kiện (mục "Thành phần và tư cách tham gia tố tụng"):
+ * mặc định "Cơ quan nhà nước"; BCTK_BI_KIEN_6A=nguoi-co-tham-quyen → tích "Người có thẩm quyền" thay vào.
+ * Cấp cơ quan, chức vụ người có thẩm quyền chọn như nhau ở cả hai cách.
+ */
+type ThanhPhanBiKien = 'Cơ quan nhà nước' | 'Người có thẩm quyền';
+const thanhPhanBiKien = (): ThanhPhanBiKien =>
+  /^(nguoi-co-tham-quyen|nctq)$/i.test(process.env.BCTK_BI_KIEN_6A ?? '') ? 'Người có thẩm quyền' : 'Cơ quan nhà nước';
 
 const HANH_VI_BI_KIEN = [
   'Không cấp giấy chứng nhận quyền sử dụng đất',
@@ -28,7 +58,6 @@ const YEU_CAU_BOI_THUONG = [
   'Bồi thường chi phí thuê nhà trong thời gian bị cưỡng chế',
   'Bồi thường thu nhập bị mất do hành vi hành chính trái pháp luật',
 ];
-const CHUC_VU = ['Chủ tịch', 'Phó Chủ tịch', 'Giám đốc', 'Bộ trưởng', 'Chánh Thanh tra', 'Trưởng phòng'];
 
 /**
  * BƯỚC 01 · Thêm mới đơn khởi kiện hành chính (hướng dẫn bước 1–6) — wizard 5 tab trên cùng một form:
@@ -39,7 +68,7 @@ const CHUC_VU = ['Chủ tịch', 'Phó Chủ tịch', 'Giám đốc', 'Bộ trư
  *        · "Không tiến hành đối thoại tại Tòa án" + lý do (ngẫu nhiên) → Tiếp theo
  *          (hướng dẫn ghi "hòa giải"; với đơn hành chính màn hiện "đối thoại")
  *  Tab 2 "Đương sự": Thêm người tham gia → Cá nhân · Người khởi kiện (… → "Lưu & Thêm mới")
- *        → Cơ quan nhà nước / Người có thẩm quyền · tích "Cơ quan nhà nước" · Tư cách "Người bị kiện"
+ *        → Cơ quan nhà nước / Người có thẩm quyền · tích "Cơ quan nhà nước" (BCTK_BI_KIEN_6A=nguoi-co-tham-quyen → "Người có thẩm quyền") · Tư cách "Người bị kiện"
  *          · Cấp cơ quan theo 3 nhánh (xem `themCoQuanNhaNuoc`) · địa chỉ trụ sở · chức vụ người có thẩm quyền → "Lưu"
  *        → Tiếp theo
  *  Tab 3 "Yêu cầu": 1. Quyết định hành chính bị kiện (số 6–8 chữ số, hôm nay, cơ quan ban hành, "Hủy toàn bộ") → Thêm mới
@@ -110,14 +139,15 @@ export const buoc01: Buoc<DonNguon, TrangThai6A> = {
     });
 
     // ── Tab 2 · Đương sự ──
-    const capCoQuan = CAP_CO_QUAN[(Number(vuAn.maVuAn.match(/\d+/)?.[0]) - 1 || 0) % CAP_CO_QUAN.length];
-    const { nguoiKhoiKien, nguoiBiKien } = await test.step(`Tab 2 · Đương sự (người bị kiện: ${capCoQuan})`, async () => {
+    const { cap: capCoQuan, chucVu: chucVuThamQuyen } = toHopBiKien(Number(vuAn.maVuAn.match(/\d+/)?.[0]) || 1);
+    const thanhPhan = thanhPhanBiKien();
+    const { nguoiKhoiKien, nguoiBiKien } = await test.step(`Tab 2 · Đương sự (người bị kiện: ${thanhPhan} · ${capCoQuan} · ${chucVuThamQuyen})`, async () => {
       await m.nut(main, 'Thêm người tham gia').click();
       const d = m.popup('Thêm mới thành phần tham gia tố tụng');
       await d.waitFor({ timeout: 30_000 });
       await m.choTaiXong();
       const nkk = await themCaNhan(m, d, 'Người khởi kiện', 'Lưu & Thêm mới');
-      const nbk = await themCoQuanNhaNuoc(m, d, capCoQuan);
+      const nbk = await themCoQuanNhaNuoc(m, d, capCoQuan, chucVuThamQuyen, thanhPhan);
       await d.waitFor({ state: 'hidden', timeout: 30_000 });
       const bang = main.locator('.ant-table-tbody tr.ant-table-row');
       await expect(bang.filter({ hasText: nkk }).first()).toBeVisible({ timeout: 15_000 });
@@ -138,7 +168,8 @@ export const buoc01: Buoc<DonNguon, TrangThai6A> = {
 
       // 1. Quyết định hành chính bị kiện
       const soQD = String(1 + Math.floor(Math.random() * 9)) + soNgauNhien(5 + Math.floor(Math.random() * 3));
-      await m.nhap(main, 'Số quyết định bị kiện', soQD);
+      // Nhãn STG 24/11: "Số quyết định/thông báo bị kiện" (trước: "Số quyết định bị kiện")
+      await m.nhap(main, /^\s*Số quyết định(\/thông báo)? bị kiện/, soQD);
       await m.ngay(main, 'Ngày quyết định', ngay(0));
       await m.chon(main, 'Người / Cơ quan ban hành QĐ', chuaChu(nguoiBiKien));
       await m.chon(main, 'Loại hủy quyết định', 'Hủy toàn bộ');
@@ -180,6 +211,8 @@ export const buoc01: Buoc<DonNguon, TrangThai6A> = {
         nguoiKhoiKien,
         nguoiBiKien,
         capCoQuanBiKien: capCoQuan,
+        chucVuThamQuyen,
+        thanhPhanBiKien: thanhPhan,
       };
     });
   },
@@ -211,6 +244,17 @@ async function chonQuanHePhapLuat(m: ManHinh, item: Locator): Promise<string> {
 const oId = (d: Locator, id: string) => d.locator('.ant-form-item').filter({ has: d.page().locator(`[id="${id}"]`) }).first();
 
 /**
+ * Khối địa chỉ `<tienTo>_maQuocGia` để trống thì ô Tỉnh bị khóa (STG 24/11: Nơi thường trú của cá nhân không còn mặc định Việt Nam)
+ * → chọn "Việt Nam" rồi chờ ô Tỉnh mở khóa.
+ */
+async function chonVietNamNeuTrong(m: ManHinh, d: Locator, tienTo: string) {
+  const oQG = oId(d, `${tienTo}_maQuocGia`);
+  if (!(await oQG.count())) return;
+  if (!(await oQG.locator('.ant-select-selection-item').count())) await m.chonTrong(oQG, 'Việt Nam');
+  await expect(d.locator(`[id="${tienTo}_maTinh"]`)).toBeEnabled({ timeout: 15_000 });
+}
+
+/**
  * Điền một đương sự cá nhân trong drawer "Thêm mới thành phần tham gia tố tụng" rồi bấm `nutLuu`.
  * @returns họ tên đã nhập
  */
@@ -238,6 +282,7 @@ async function themCaNhan(m: ManHinh, d: Locator, tuCach: string, nutLuu: 'Lưu 
   await oDinhDanh.locator('input[type=text]').first().fill('0' + soNgauNhien(11));
 
   // Nơi thường trú = khối địa chỉ diaChi_2 (tỉnh → phường/xã → địa chỉ chi tiết)
+  await chonVietNamNeuTrong(m, d, 'diaChi_2');
   await m.chonTrong(oId(d, 'diaChi_2_maTinh'));
   await expect(page.locator('[id="diaChi_2_maXa"]')).toBeEnabled({ timeout: 15_000 });
   await m.chonTrong(oId(d, 'diaChi_2_maXa'));
@@ -264,13 +309,17 @@ async function themCaNhan(m: ManHinh, d: Locator, tuCach: string, nutLuu: 'Lưu 
  * → Thông tin địa chỉ (tỉnh, phường/xã, địa chỉ chi tiết) → Chức vụ của người có thẩm quyền → "Lưu".
  * @returns tên cơ quan (cũng là tên hiện ở danh sách đương sự)
  */
-async function themCoQuanNhaNuoc(m: ManHinh, d: Locator, cap: CapCoQuan): Promise<string> {
+async function themCoQuanNhaNuoc(m: ManHinh, d: Locator, cap: CapCoQuan, chucVu: string, thanhPhan: ThanhPhanBiKien = 'Cơ quan nhà nước'): Promise<string> {
   const page = m.page;
   await d.locator('.ant-radio-wrapper').filter({ hasText: /Cơ quan nhà nước \/ Người có thẩm quyền/ }).first().click();
   await m.choTaiXong(500);
-  const coCoQuan = d.locator('label.ant-checkbox-wrapper').filter({ hasText: dungChu('Cơ quan nhà nước') }).first();
-  if (!(await coCoQuan.locator('input').isChecked())) await coCoQuan.click();
-  await m.chonTrong(oId(d, 'nhaNuoc_tuCachCoQuan'), 'Người bị kiện');
+  // Tích đúng thành phần cần, bỏ tích thành phần còn lại (checkbox nhaNuoc_coCoQuan / nhaNuoc_coNguoiCoThamQuyen)
+  for (const tp of ['Cơ quan nhà nước', 'Người có thẩm quyền'] as const) {
+    const o = d.locator('label.ant-checkbox-wrapper').filter({ hasText: dungChu(tp) }).first();
+    if ((await o.locator('input').isChecked()) !== (tp === thanhPhan)) await o.click();
+  }
+  // Tư cách: nhaNuoc_tuCachCoQuan | nhaNuoc_tuCachNguoiCoThamQuyen
+  await m.chonTrong(oId(d, thanhPhan === 'Cơ quan nhà nước' ? 'nhaNuoc_tuCachCoQuan' : 'nhaNuoc_tuCachNguoiCoThamQuyen'), 'Người bị kiện');
 
   // ── Xác định cơ quan nhà nước ──
   await m.chon(d, 'Cấp cơ quan', cap);
@@ -297,13 +346,30 @@ async function themCoQuanNhaNuoc(m: ManHinh, d: Locator, cap: CapCoQuan): Promis
   await d.locator('[id="nhaNuoc_soDienThoai"]').fill(soDienThoai());
 
   // ── Thông tin địa chỉ (trụ sở chính) ──
+  await chonVietNamNeuTrong(m, d, 'nhaNuocDiaChi');
   await m.chonTrong(oId(d, 'nhaNuocDiaChi_maTinh'));
   await expect(page.locator('[id="nhaNuocDiaChi_maXa"]')).toBeEnabled({ timeout: 15_000 });
   await m.chonTrong(oId(d, 'nhaNuocDiaChi_maXa'));
   await d.locator('[id="nhaNuocDiaChi_soNha"]').fill(`Số ${1 + Math.floor(Math.random() * 200)} đường ${ngauNhien(['Trần Phú', 'Lê Lợi', 'Hùng Vương', 'Quang Trung'])}`);
 
   // ── Người có thẩm quyền của cơ quan nhà nước ──
-  await d.locator('[id="nguoiCoThamQuyen_chucVu"]').fill(ngauNhien(CHUC_VU));
+  // Ô chọn 2 giá trị theo cấp (xem CHUC_VU_THEO_CAP): người đứng đầu | "Đối tượng khác"
+  // Tìm theo nhãn: input bên trong mang id tự sinh (rc_select_…), không phải nguoiCoThamQuyen_chucVu (STG 24/11)
+  const oChucVu = m.oTheoNhan('Chức vụ của người có thẩm quyền', d);
+  await m.chonTrong(oChucVu, mauChucVu(chucVu));
+  await expect(oChucVu.locator('.ant-select-selection-item'), 'Chưa chọn được chức vụ người có thẩm quyền').toHaveText(mauChucVu(chucVu), { timeout: 5_000 });
+  await page.waitForTimeout(500);
+  // Lựa chọn có thể mở thêm ô bắt buộc của người có thẩm quyền → lấp nếu còn trống
+  const oThamQuyen = d.locator('.ant-form-item:visible').filter({ has: page.locator('.ant-form-item-required') }).filter({ has: page.locator('[id^="nguoiCoThamQuyen_"]:not([id="nguoiCoThamQuyen_chucVu"])') });
+  for (const o of await oThamQuyen.all()) {
+    const sel = o.locator('.ant-select').first();
+    if (await sel.count()) {
+      if (!(await sel.locator('.ant-select-selection-item').count())) await m.chonTrong(o);
+    } else {
+      const ip = o.locator('input:not([type=checkbox]):not([type=radio]), textarea').first();
+      if ((await ip.count()) && (await ip.isEnabled()) && !(await ip.inputValue())) await ip.fill(chucVu === 'Đối tượng khác' ? 'Chủ tịch Ủy ban nhân dân' : 'Bộ trưởng');
+    }
+  }
 
   await m.nut(d, 'Lưu').click();
   await m.choThongBao(/Thành công/);
