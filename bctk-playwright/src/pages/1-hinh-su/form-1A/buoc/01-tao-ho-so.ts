@@ -13,7 +13,7 @@ const DIEU_CA_NHAN = [134, 171, 173, 174, 175, 178, 249, 251, 260, 321];
 const dieuCoDinh = () => (process.env.BCTK_DIEU_1A ?? '').trim();
 
 /**
- * BƯỚC 01 · Tạo mới hồ sơ tiếp nhận (hướng dẫn bước 1)
+ * BƯỚC 01 · Tạo mới hồ sơ tiếp nhận vụ án (hướng dẫn bước 1)
  *
  *  1. Vụ việc › Quản lý án sơ thẩm › Hồ sơ tiếp nhận → "Tạo mới hồ sơ"
  *  2. Tên bị can (Đầu vụ) ngẫu nhiên · Tội danh bị truy tố: gõ "Điều N" (N ngẫu nhiên trong các điều
