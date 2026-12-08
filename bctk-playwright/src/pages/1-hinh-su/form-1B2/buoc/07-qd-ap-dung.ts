@@ -101,10 +101,20 @@ export const buoc07: Buoc<VuNguon1B2, TrangThai1B2> = {
     const daDien = await dienOTrong(m, bm, { 'ngày': ngay(0), 'phiên họp': /Có mặt|có mặt/, 'số quyết định': null });
     test.info().annotations.push({ type: 'QĐ áp dụng — ô tự điền', description: daDien.join(' · ') });
 
-    // "Trình ký" = lưu + cấp số → hiện "Ký số" / "Ký logic"
-    await m.nut(bm, 'Trình ký').click();
-    await m.dongYTatCaXacNhan();
+    // Form mới (ngăn kéo, 02/12): chỉ có "Lưu | Đóng" → lưu xong hiện thẳng "Lấy số | Ký số | Ký logic" (không còn "Trình ký")
+    const nutTrinh = m.nut(bm, 'Trình ký');
     const nutKy = m.nut(bm, 'Ký logic');
+    if (!(await nutTrinh.isVisible().catch(() => false))) {
+      await m.nut(bm, 'Lưu').click();
+      await m.choThongBao(/thành công/i);
+      await m.choTaiXong(1500);
+      await nutTrinh.or(nutKy).first().waitFor({ timeout: 30_000 });
+    }
+    // Form cũ: "Trình ký" = lưu + cấp số → hiện "Ký số" / "Ký logic"
+    if (await nutTrinh.isVisible().catch(() => false)) {
+      await nutTrinh.click();
+      await m.dongYTatCaXacNhan();
+    }
     await nutKy.waitFor({ timeout: 60_000 });
     const soQD = await m.oTheoNhan('Số quyết định', bm).locator('input').first().inputValue().catch(() => '');
     await nutKy.click();

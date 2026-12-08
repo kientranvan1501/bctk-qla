@@ -6,8 +6,8 @@ import { TrangThai1B2, VuNguon1B2 } from '../cau-hinh-1B2';
 import { ngay } from '../../../../utils/fake-data';
 import { dienOTrong, dungSo, moHoSo } from './chung';
 
-/** Đầu trang hồ sơ: "VA26-… • Số thụ lý: 74 • Ngày thụ lý: 30/11/2026" */
-const MAU_THU_LY = /(VA\d{2}-\d+)[\s\S]{0,40}?Số thụ lý:\s*(\S+)[\s\S]{0,40}?Ngày thụ lý:\s*(\d{2}\/\d{2}\/\d{4})/;
+/** Đầu trang hồ sơ: "VA26-… • Số thụ lý: 74 • Ngày thụ lý: 30/11/2026" · Khiếu nại kiến nghị: "VVXL26-… Số thụ lý: 05/2026/TLKN-XLCH …" (tự thụ lý khi chuyển giải quyết) */
+const MAU_THU_LY = /((?:VA|VVXL)\d{2}-\d+)[\s\S]{0,40}?Số thụ lý:\s*(\S+)[\s\S]{0,40}?Ngày thụ lý:\s*(\d{2}\/\d{2}\/\d{4})/;
 
 /**
  * [Bước 03 và 11] Tab "Thụ lý" → nút "Thụ lý" → popup "Cấp số thụ lý…": (Dùng số nếu có) · Ngày thụ lý hôm nay

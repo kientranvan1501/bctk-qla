@@ -3,7 +3,7 @@ import { BasePage, dungChu } from '../base.page';
 import { LOGIN_URL, TUY_CHON_TRINH_DUYET } from '../../../playwright.config';
 
 /** Mật khẩu mặc định của các tài khoản test trên STG */
-export const MAT_KHAU_MAC_DINH = '123456';
+export const MAT_KHAU_MAC_DINH = (process.env.BCTK_MAT_KHAU ?? '').trim() || '123456';
 
 const LA_TRANG_LOGIN = /\/sso\/login/;
 const LA_TRANG_404 = /exception\/404/;
@@ -54,6 +54,8 @@ export class LoginPage extends BasePage {
         .waitForURL(u => /\/qla\//.test(u.pathname), { timeout: lan < 3 ? 20_000 : 60_000, waitUntil: 'commit' })
         .then(() => true)
         .catch(() => false);
+      // Sai mật khẩu / tài khoản bị khóa → bấm lại chỉ làm tài khoản bị khóa thêm → dừng ngay
+      if (!vaoDuoc && (await this.page.getByText(/bị khóa|mật khẩu không đúng/i).count())) break;
     }
     // Trang vào chậm hơn thời gian chờ (lần thử sau không còn ô tài khoản → thoát vòng) → chờ thêm cú chuyển trang rồi xét lại
     if (!vaoDuoc) {
@@ -63,7 +65,7 @@ export class LoginPage extends BasePage {
         .catch(() => false);
     }
     if (!vaoDuoc) {
-      const loi = await this.page.locator('.ant-message-notice, .ant-form-item-explain-error, [class*=error]').allInnerTexts();
+      const loi = await this.page.locator('.ant-message-notice, .ant-form-item-explain-error, [class*=error], [role=alert], [class*=toast]').allInnerTexts();
       throw new Error(`Đăng nhập thất bại với tài khoản ${taiKhoan}: ${loi.join(' | ') || 'vẫn ở trang đăng nhập'}`);
     }
     // File JS của trang treo → DOMContentLoaded không đến → F5 một lần (đã đăng nhập, cookie còn)

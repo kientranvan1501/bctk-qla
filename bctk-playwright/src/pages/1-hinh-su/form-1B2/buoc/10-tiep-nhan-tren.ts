@@ -47,9 +47,10 @@ export const buoc10: Buoc<VuNguon1B2, TrangThai1B2> = {
       await m.choTaiXong(2000);
       await m.timKiem(/Tìm kiếm|Nhập/, tenBiCan).catch(() => undefined);
       const dong = await m.dong(m.page, chuaChu(tenBiCan));
+      // Dòng không có link/nút: cả dòng bấm được → bấm vào mã hồ sơ (VVXL26-…)
       const url = await batUrl(m.page, /chi-tiet\?id=/, async () => {
-        await dong.locator('strong, a, .ant-typography').filter({ hasText: new RegExp(`${tenBiCan}|TNXL|VA\\d`) }).first().click()
-          .catch(() => dong.getByText(/Xem chi tiết/).first().click());
+        await dong.getByText(/^\s*VVXL\d{2}-\d+\s*$/).first().click({ timeout: 5_000 })
+          .catch(() => dong.locator('td').first().click());
       });
       if (!url) throw new Error(`Không mở được hồ sơ giải quyết của ${tenBiCan} (đang ở ${m.page.url()})`);
       return { urlVuAnTren: url.replace(/\?.*$/, `?id=${new URL(url).searchParams.get('id')}`) };

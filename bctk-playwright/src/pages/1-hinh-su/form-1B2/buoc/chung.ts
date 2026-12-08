@@ -12,6 +12,10 @@ export { batDauBang, dungSo, kyLogicVaDong } from '../../form-1B/buoc/chung';
 /** Mở chi tiết hồ sơ BPXLCH (sơ thẩm hoặc tòa trên) theo link và chờ thanh tab vẽ xong */
 export async function moHoSo(phien: PhienDangNhap, url: string): Promise<ManHinh> {
   const m = new ManHinh(phien.page);
+  // STG: "Quyền của bạn vừa được thay đổi … buộc đăng xuất sau …" hiện đè lên form, che nút → bấm "Để sau" mỗi lần hiện
+  await m.page.addLocatorHandler(m.page.getByText('Quyền của bạn vừa được thay đổi'), async () => {
+    await m.page.locator('button').filter({ hasText: /^\s*Để sau\s*$/ }).last().click().catch(() => undefined);
+  }, { noWaitAfter: true }).catch(() => undefined);
   await phien.vaoCho(url, m.page.locator('[role=tab][id$="-tab-thu-ly"]'));
   await m.choTaiXong(1500);
   return m;
@@ -66,3 +70,20 @@ export async function dienOTrong(m: ManHinh, khung: Locator, uuTien: Record<stri
 
 /** Dòng trong bảng (antd) của `khung` có chứa `chu` — không chờ, trả locator (đếm bằng .count()) */
 export const dongCo = (khung: Locator, chu: string | RegExp) => khung.locator('.ant-table-row').filter({ hasText: chu });
+
+/**
+ * Mục có tiêu đề trong tab hồ sơ: hồ sơ vụ án dùng khối gập (antd collapse) → moMuc;
+ * hồ sơ giải quyết khiếu nại kiến nghị dùng khối thường (tiêu đề kèm số đếm + nút + bảng) → khối div nhỏ nhất chứa cả ba.
+ * Phải gọi sau khi đã mở đúng tab.
+ */
+export async function moKhoi(m: ManHinh, tieuDe: string, nut: RegExp): Promise<Locator> {
+  await m.choTaiXong(1500);
+  const mau = new RegExp(`^\s*${tieuDe}`);
+  if (await m.page.locator('.ant-collapse-header:visible').filter({ hasText: mau }).count()) return m.moMuc(tieuDe);
+  return m.page.locator('main div:visible')
+    // tiêu đề kèm số đếm ("Quyết định tố tụng 0") → không neo cuối
+    .filter({ has: m.page.getByText(mau) })
+    .filter({ has: m.page.locator('button').filter({ hasText: nut }) })
+    .filter({ has: m.page.locator('.ant-table') })
+    .last();
+}
