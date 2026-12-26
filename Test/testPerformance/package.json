@@ -1,0 +1,24 @@
+{
+  "name": "bctk-ui-performance-tests",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Đo hiệu năng giao diện Báo cáo - thống kê (BCTK)",
+  "engines": { "node": ">=22.19" },
+  "scripts": {
+    "test": "playwright test",
+    "test:page-load": "playwright test tests/page-load",
+    "test:user-flows": "playwright test tests/user-flows",
+    "test:82bieumau": "playwright test user-flows --grep @82bieumau",
+    "test:tonghop": "playwright test user-flows --grep @bieumautonghop",
+    "test:dashboard": "playwright test dashboard",
+    "test:headed": "playwright test --headed",
+    "lighthouse": "node utils/lighthouse-runner.js",
+    "list": "playwright test --list"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "dotenv": "^18.0.10",
+    "lighthouse": "^13.9.1"
+  }
+}

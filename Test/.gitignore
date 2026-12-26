@@ -1,0 +1,7 @@
+# Repo công khai: chỉ đưa lên code của testPerformance.
+# .env (mật khẩu), _auto (phiên đăng nhập, số tài khoản) và báo cáo có dữ liệu án chỉ giữ ở máy.
+/*
+!/.gitignore
+!/testPerformance/
+.env
+.env.*

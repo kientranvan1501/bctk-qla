@@ -1,0 +1,5 @@
+{
+  "taiTrang": { "lcp": 2500, "cls": 0.1 },
+  "lighthouse": { "lcp": 2500, "cls": 0.1, "tti": 3800 },
+  "thaoTac": { "moBaoCao": 10000, "drilldown": 10000, "chuyenTab": 3000 }
+}
